@@ -146,21 +146,62 @@ export function backlinks(doc, entryId) {
 
 // ---- timeline, upcoming ----------------------------------------------------
 /** Every filled date field of an entry is an event; the type's primary date field is marked. */
-export function entryEvents(doc, entry) {
+/**
+ * Authorization periods (t76u). A letter with "Valid until" is a span from "Valid from" (or, when that
+ * is blank, from its "Issued" date, which the record does have); a home health authorization is the
+ * span start..end. Nothing is guessed: with no start date at all there is no span.
+ */
+export function spanFor(type, entry) {
+  if (!type || !entry) return null;
+  const v = entry.values || {}, ok = d => DATE_RE.test(d || '');
+  if (type.id === 'hh_auth' && ok(v.start)) return { start: v.start, startField: 'start', end: ok(v.end) ? v.end : '', endField: 'end' };
+  const ids = new Set((type.fields || []).map(f => f.id));
+  if (ids.has('valid_until') && ok(v.valid_until)) {
+    if (ok(v.valid_from)) return { start: v.valid_from, startField: 'valid_from', end: v.valid_until, endField: 'valid_until' };
+    if (ok(v.issued)) return { start: v.issued, startField: 'issued', end: v.valid_until, endField: 'valid_until', fromIssued: true };
+  }
+  return null;
+}
+/** The date an entry sits at in lists: the start of its authorization period, else its main date. */
+export function displayDate(type, entry) { return spanFor(type, entry)?.start || primaryDate(type, entry); }
+/** Related dates inside a span: the entry's other dates and entries that link to it (e.g. visits using it). */
+export function spanRelated(doc, entry) {
+  const type = typeById(doc, entry.typeId), span = spanFor(type, entry); if (!span) return [];
+  const out = [];
+  for (const f of type.fields) if (f.kind === 'date' && f.id !== span.startField && f.id !== span.endField && DATE_RE.test(entry.values?.[f.id] || '')) out.push({ date: entry.values[f.id], label: f.label, entryId: entry.id });
+  // Entries it links to (a letter's visit) and entries that link to it (home health visits using it).
+  const out_ = new Set(type.fields.filter(f => f.kind === 'link').map(f => entry.values?.[f.id]).filter(Boolean));
+  for (const e of doc.entries) {
+    if (e.id === entry.id) continue;
+    const t = typeById(doc, e.typeId); if (!t) continue;
+    if (!out_.has(e.id) && !t.fields.some(f => f.kind === 'link' && e.values?.[f.id] === entry.id)) continue;
+    const d = displayDate(t, e); if (DATE_RE.test(d || '')) out.push({ date: d, label: `${t.singular}: ${e.title}`, entryId: e.id });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+export function entryEvents(doc, entry, { spans = true } = {}) {
   const type = typeById(doc, entry.typeId); if (!type) return [];
-  return type.fields.filter(f => f.kind === 'date' && DATE_RE.test(entry.values?.[f.id] || '')).map(f => ({
+  const span = spans ? spanFor(type, entry) : null;
+  const evs = type.fields.filter(f => f.kind === 'date' && DATE_RE.test(entry.values?.[f.id] || '')).map(f => ({
     key: `${entry.id}:${f.id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date: entry.values[f.id], fieldId: f.id,
     label: f.label, primary: f.id === type.primaryDateField, title: entry.title, tagIds: entry.tagIds || [],
   }));
+  if (!span) return evs;
+  // One event at the start of the period; the end date (and the issued date it starts from) fold into it.
+  const startF = type.fields.find(f => f.id === span.startField);
+  return [{ key: `${entry.id}:span`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date: span.start, end: span.end, fieldId: span.startField,
+    label: startF?.label || 'Start', primary: true, span: true, title: entry.title, tagIds: entry.tagIds || [] },
+    ...evs.filter(e => e.fieldId !== span.startField && e.fieldId !== span.endField)];
 }
-export function allEvents(doc, { conditionId = '' } = {}) {
+export function allEvents(doc, { conditionId = '', spans = true } = {}) {
   const live = new Set(doc.conditions.filter(c => c.status !== 'archived').map(c => c.id));
-  return doc.entries.filter(e => conditionId ? e.conditionId === conditionId : live.has(e.conditionId)).flatMap(e => entryEvents(doc, e))
+  return doc.entries.filter(e => conditionId ? e.conditionId === conditionId : live.has(e.conditionId)).flatMap(e => entryEvents(doc, e, { spans }))
     .sort((a, b) => a.date.localeCompare(b.date) || (b.primary - a.primary) || a.title.localeCompare(b.title));
 }
 export function upcoming(doc, { from = today(), conditionId = '', limit = Infinity, onePerEntry = false } = {}) {
   const seen = new Set();
-  return allEvents(doc, { conditionId }).filter(e => e.date >= from)
+  // Upcoming keeps each deadline as its own reminder (e.g. "Valid until"), so no spans here.
+  return allEvents(doc, { conditionId, spans: false }).filter(e => e.date >= from)
     .filter(e => !onePerEntry || (!seen.has(e.entryId) && seen.add(e.entryId)))
     .slice(0, limit);
 }
@@ -383,4 +424,44 @@ export function tagDisplayLabel(doc, tag) {
   if (view) return String(view.name);
   const words = label.replace(/-/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// ---- Date status (t76u): is an appointment date firm, or waiting on something? -------------------
+export const DEPENDENCY = [
+  { id: '', label: 'No status', icon: '○', help: 'The date is set; nothing is waiting.' },
+  { id: 'communicate-to', label: 'Will communicate to', icon: '↗', help: 'Some clinics ask to be notified as soon as an imaging order (such as a PET scan or radiology) is authorized and scheduled so they can book the subsequent follow-up visit in advance. You will let them know.' },
+  { id: 'communicate-from', label: 'Will communicate from', icon: '↙', help: 'The clinic will contact you once they have the results or the scheduling.' },
+  { id: 'uncertain', label: 'Uncertain', icon: '?', help: 'The date may change.' },
+  { id: 'pending', label: 'Pending', icon: '◔', help: 'Waiting on results or an authorization before the date is firm.' },
+  { id: 'blocked', label: 'Blocked', icon: '⊘', help: 'Cannot go ahead until something it depends on clears (for example, an authorization or a result).' },
+];
+export const dependencyOf = entry => DEPENDENCY.find(d => d.id === (entry?.dependency || '')) || DEPENDENCY[0];
+export const nextDependency = id => DEPENDENCY[(DEPENDENCY.findIndex(d => d.id === (id || '')) + 1) % DEPENDENCY.length].id;
+
+// ---- Need your input (t77u): missing information the app asks for. Add rules to extend it. ----------
+const AUTH_KINDS = new Set(['referral', 'prior authorization']);
+export const NEEDS_INPUT_RULES = [
+  // Authorization periods: an approved referral / prior authorization, or a home health authorization,
+  // with no start or no end date. The app never fills these in by itself.
+  (doc, entry, type) => {
+    const v = entry.values || {}, has = id => DATE_RE.test(v[id] || ''), fields = new Map(type.fields.map(f => [f.id, f]));
+    let need = [];
+    if (type.id === 'hh_auth') need = ['start', 'end'].filter(id => fields.has(id) && !has(id));
+    else if (fields.has('valid_from') && fields.has('valid_until')) {
+      const kind = String(v.letter_kind || '').toLowerCase(), approved = /approved|active/i.test(String(v.status || ''));
+      if (AUTH_KINDS.has(kind) && (approved || has('valid_until'))) need = ['valid_from', 'valid_until'].filter(id => !has(id));
+    }
+    return need.map(id => ({ key: `${entry.id}:${id}`, entryId: entry.id, fieldId: id, kind: 'date', label: fields.get(id).label,
+      why: id === 'valid_from' || id === 'start' ? 'Start of the authorization period' : 'End of the authorization period',
+      hint: id === 'valid_from' && has('issued') ? `Issued ${formatDate(v.issued)}` : '' }));
+  },
+];
+export function needsInput(doc, { conditionId = '' } = {}) {
+  const out = [];
+  for (const e of doc.entries) {
+    if (conditionId && e.conditionId !== conditionId) continue;
+    const t = typeById(doc, e.typeId); if (!t || t.archived) continue;
+    for (const rule of NEEDS_INPUT_RULES) out.push(...rule(doc, e, t).map(x => ({ ...x, title: e.title, typeId: t.id })));
+  }
+  return out;
 }

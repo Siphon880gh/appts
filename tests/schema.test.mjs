@@ -39,7 +39,7 @@ for (const typeId of BUILTINS) {
     ok(S.validateEntry(doc, type, { ...entry, values: { ...entry.values, [f.id]: 'ghost' } }).length === 1, `${typeId}.${f.id}: dangling link rejected`);
   }
   doc.entries.push(entry);
-  const events = S.entryEvents(doc, entry);
+  const events = S.entryEvents(doc, entry, { spans: false });
   eq(events.length, type.fields.filter(f => f.kind === 'date').length, `${typeId}: one event per date field`);
   ok(type.primaryDateField === '' || events.some(e => e.primary), `${typeId}: primary date marked`);
   ok(S.filterEntries(doc, { query: `zebra ${type.singular.split(' ')[0]}` }).some(e => e.id === entry.id), `${typeId}: found by search`);
@@ -256,4 +256,56 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   ok(S.timelineIsDefault(S.defaultTimelineState()), 't45u: the default Timeline state has no view or filter on');
   ok(!S.timelineIsDefault({ ...S.defaultTimelineState(), disruptions: true }) && !S.timelineIsDefault({ ...S.defaultTimelineState(), tagIds: new Set(['x']) }) && !S.timelineIsDefault({ ...S.defaultTimelineState(), conditionId: 'c1' }), 't45u: any view, preset, or filter counts as on');
   console.log('PASS: saved views and condition descriptions.');
+}
+
+// ---- t76u / t77u: authorization periods, date status, Need your input
+{
+  const doc = structuredClone(blank);
+  doc.conditions.push({ id: 'c1', name: 'Heel', status: 'active', color: '#336699' });
+  const L = (id, values, extra = {}) => ({ id, conditionId: 'c1', typeId: 'letter', title: id, values, tagIds: [], ...extra });
+  doc.entries.push(
+    L('ref-full', { letter_kind: 'Referral', status: 'Approved', issued: '2026-11-01', valid_from: '2026-11-04', valid_until: '2027-02-04', visit: 'v1' }),
+    L('ref-issued', { letter_kind: 'Prior authorization', status: 'Approved', issued: '2026-09-27', valid_until: '2027-03-26' }),
+    L('ref-nodates', { letter_kind: 'Referral', status: 'Approved' }),
+    L('ref-denied', { letter_kind: 'Referral', status: 'Denied', issued: '2026-10-14' }),
+    L('records', { letter_kind: 'Records request', status: 'Requested', issued: '2026-09-17' }),
+    { id: 'v1', conditionId: 'c1', typeId: 'visit', title: 'Consult', values: { date: '2026-12-02' }, tagIds: [] },
+    { id: 'hh1', conditionId: 'c1', typeId: 'hh_auth', title: 'HH auth', values: { start: '2026-11-10' }, tagIds: [] },
+    { id: 'hv1', conditionId: 'c1', typeId: 'hh_visit', title: 'Nurse visit', values: { date: '2026-11-12', authorization: 'hh1' }, tagIds: [] },
+  );
+  const type = S.typeById(doc, 'letter'), e = id => S.entryById(doc, id);
+  ok(type.fields.some(f => f.id === 'valid_from' && f.kind === 'date' && !f.required), 'letters have an optional Valid from date');
+  eq(S.spanFor(type, e('ref-full')), { start: '2026-11-04', startField: 'valid_from', end: '2027-02-04', endField: 'valid_until' }, 'span uses Valid from .. Valid until');
+  eq(S.spanFor(type, e('ref-issued')).start, '2026-09-27', 'no Valid from: the period starts at the recorded Issued date');
+  ok(S.spanFor(type, e('ref-issued')).fromIssued === true && !('valid_from' in e('ref-issued').values), 'the Issued fallback is display only, nothing is stored');
+  ok(S.spanFor(type, e('ref-nodates')) === null && S.spanFor(type, e('ref-denied')) === null, 'no end date or no dates: no span (nothing guessed)');
+  eq(S.displayDate(type, e('ref-full')), '2026-11-04', 'an authorization sits at its start date');
+  eq(S.displayDate(type, e('records')), '2026-09-17', 'other letters sit at their main date');
+  const evs = S.entryEvents(doc, e('ref-full'));
+  eq(evs.map(x => [x.date, !!x.span, x.end || '']), [['2026-11-04', true, '2027-02-04'], ['2026-11-01', false, '']], 'timeline: one span event at the start (the end folds in), Issued kept');
+  eq(S.entryEvents(doc, e('ref-issued')).length, 1, 'Issued anchor folds into the span event');
+  ok(S.allEvents(doc).some(x => x.key === 'ref-full:span') && !S.allEvents(doc).some(x => x.key === 'ref-full:valid_until'), 'allEvents uses spans');
+  ok(S.upcoming(doc, { from: '2026-11-17' }).some(x => x.key === 'ref-full:valid_until'), 'Upcoming still reminds of the Valid until deadline');
+  eq(S.spanRelated(doc, e('ref-full')).map(r => [r.date, r.entryId]), [['2026-11-01', 'ref-full'], ['2026-12-02', 'v1']], 'related dates: other dates of the entry and visits using it');
+  eq(S.spanFor(S.typeById(doc, 'hh_auth'), e('hh1')), { start: '2026-11-10', startField: 'start', end: '', endField: 'end' }, 'home health authorization span start..end');
+  eq(S.spanRelated(doc, e('hh1')).map(r => r.entryId), ['hv1'], 'related dates include visits that use the authorization');
+  // Date status
+  eq(S.DEPENDENCY.map(d => d.id), ['', 'communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked'], 'six date statuses, in cycle order');
+  eq(S.DEPENDENCY.map(d => d.label), ['No status', 'Will communicate to', 'Will communicate from', 'Uncertain', 'Pending', 'Blocked'], 'status labels');
+  eq(new Set(S.DEPENDENCY.map(d => d.icon)).size, 6, 'each status has its own icon');
+  ok(S.DEPENDENCY[1].help.startsWith('Some clinics ask to be notified as soon as an imaging order (such as a PET scan or radiology) is authorized and scheduled'), "Weng's Will communicate to text");
+  let id = '', seen = [];
+  for (let i = 0; i < 6; i++) { id = S.nextDependency(id); seen.push(id); }
+  eq(seen, ['communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked', ''], 'tapping cycles through every state back to none');
+  eq(S.dependencyOf({}).id, '', 'entries without a status read as none');
+  // Need your input
+  const need = S.needsInput(doc, { conditionId: 'c1' }).map(i => i.key);
+  eq(need, ['ref-issued:valid_from', 'ref-nodates:valid_from', 'ref-nodates:valid_until', 'hh1:end'], 'Need your input: authorizations missing a start or end date only');
+  ok(S.needsInput(doc, { conditionId: 'c1' }).every(i => i.kind === 'date' && i.title && i.label), 'items carry title, field label and kind');
+  eq(S.needsInput(doc, { conditionId: 'c1' })[0].hint, 'Issued Sep 27, 2026', 'hint shows the recorded Issued date, never a prefilled value');
+  e('ref-issued').values.valid_from = '2026-09-27';
+  ok(!S.needsInput(doc).some(i => i.entryId === 'ref-issued'), 'an answered item drops out');
+  eq(S.needsInput(doc, { conditionId: 'other' }), [], 'scoped to the condition');
+  ok(Array.isArray(S.NEEDS_INPUT_RULES) && S.NEEDS_INPUT_RULES.length >= 1, 'rules are an extensible list');
+  console.log('PASS: authorization periods, date status, Need your input.');
 }
