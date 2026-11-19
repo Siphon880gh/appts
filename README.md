@@ -108,6 +108,19 @@ Letters gained the optional **Valid from** date with document version 4 (added r
 
 When an approved referral or prior authorization (or a home health authorization) is missing its start or end date, the condition page lists it under **Need your input**, near the top. Each item names the record and the missing date (with the Issued date as a hint, never prefilled). Enter the date and choose **Save**: it saves like any other edit (Offline mode included) and the item disappears. The section is hidden when nothing is missing. New kinds of missing-information checks are added as rules in `S.NEEDS_INPUT_RULES` (`js/schema.js`).
 
+### Document status
+
+A second icon slot, right after the date status, tracks the paperwork for an entry. Click, tap, or press Enter on it to cycle:
+
+| Icon | Status | Meaning |
+| --- | --- | --- |
+| dashed page | None | Nothing recorded about the paperwork yet. |
+| ✓ green | OK | The document is captured and scanned. |
+| printer, orange square | Need scan | There is a paper document that still needs to be scanned. |
+| camera, indigo | Took pic | You took a photo of it, but it is not scanned yet. |
+
+It behaves like the date status: label on hover or after a tap, its own **(i)**, shown in the entry's detail and in print, saved and synced per entry (Offline mode included).
+
 ### Tips
 
 Some tiles carry a short, subtle tip computed only from dates already on the record (no tip without an end date):
@@ -130,7 +143,7 @@ Every tile on the Timeline, Upcoming, Next up, and condition pages has a small s
 | hourglass purple | Pending | Waiting on results or an authorization. |
 | ⊘ red | Blocked | Can't go ahead until something it depends on clears. |
 
-The label shows while you hover the tile or after a tap and eases closed otherwise (no animation with reduced motion). The **(i)** beside it explains every status. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
+With no status, the icon stays visible as a faint dashed circle so it is easy to find. The label shows while you hover the tile or after a tap and eases closed otherwise (no animation with reduced motion). The **(i)** beside it explains every status. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
 
 ## Timeline and Upcoming
 
@@ -255,7 +268,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/schema.test.mjs` | Type, field, timeline, filter, tag, icon, contrast, and document helpers; home health countdown math |
 | `tests/api.test.py` | Real `php -S`: logins, account isolation, blocked storage URLs, concurrent writes, restart persistence, uploads, labels |
 | PHP 7.4 gate | `php -l` on every file with MAMP's 7.4 binary plus the storage tests on 7.4. Set `APPTS_PHP=<binary>` to run the whole suite on another PHP. |
-| `tests/live.check.py` | Against a running MAMP/Apache: JSON API, both logins, cookie path, uploads (including 17 MB), blocked storage and server-only dirs, isolation, paste, service worker scope under the subpath and Offline mode, screenshot |
+| `tests/live.check.py` | Against a running MAMP/Apache: JSON API, `Cache-Control: no-cache` on JS/CSS, both logins, cookie path, uploads (including 17 MB), blocked storage and server-only dirs, isolation, paste, service worker scope under the subpath and Offline mode, screenshot |
 | `tests/browser.test.py` | Playwright: sign-in, custom types and fields, paste and drag-drop uploads, tags, rich notes, XSS stripping, Documents filters, home health countdown and warnings, 390px layout |
 | `tests/offline.test.py` | Playwright + `php -S`: Offline mode on with the server up, then the server stopped (every view, a PDF, an image, miss page), queued edits and a pasted image, restart, sync merged with a server edit, version update, full-disk stop, sign-out cleanup; demo plus a temp account, never `wf` |
 | `tests/merge.test.mjs` | Offline sync merge rules: local apply, overlay, three-way merge, delete/restore cases, op order, id remap |
@@ -264,7 +277,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
 | `tests/thumbs.test.py` | Playwright: server previews in Documents, entry attachments, and the 📎 gallery; the thumb endpoint; the pdf.js fallback with its IndexedDB cache |
 | `tests/ui-extras.test.py` | Playwright: every modal and drawer closes on an outside click (with the unsaved-changes guard), Clinical significance (collapsed bar, bottom panel, key-phrase jumps, iPad), ★/📎 icons, Quick preview, gallery, filter panel, description popover, Memo |
-| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), Need your input (save, disappear, hidden when empty), and tips (appeal and use-by, none without an end date, detail, print) |
+| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), document status (second slot, cycle, (i), detail, print, offline), Need your input (save, disappear, hidden when empty), and tips (appeal and use-by, none without an end date, detail, print) |
 | `tests/disruptions-mentions.test.py` | Playwright: Disruptions preset, Edit Disruption mode (gray, add, remove, persist, server check), the @ menu (hover, search, keyboard, Escape), saved links opening their records, 375px |
 
 The browser test needs Python Playwright with Chromium. `--screens` uses installed Google Chrome when it's present (`APPTS_BROWSER_CHANNEL=chrome`, temporary profile) because Playwright's headless shell can't render PDFs. Tests use temporary storage and never touch `storage/`.
