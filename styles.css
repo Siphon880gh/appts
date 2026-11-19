@@ -555,7 +555,7 @@ html.cs-open body{padding-bottom:44vh}
 /* ---- Date status icon + label + (i) ---- */
 .st{display:inline-flex;align-items:center;gap:0;order:-1;--dep:#56606e;--dep-bg:#fff}
 .st-btn{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid var(--dep);border-radius:50%;background:var(--dep-bg);color:var(--dep);line-height:1;cursor:pointer;flex:none}.st-btn svg{display:block}
-.dep-none,.docst-none{--dep:#8a939e}:is(.dep-none,.docst-none) .st-btn{border-style:dashed}
+.dep-none,.docst-none{--dep:#4b5563;--dep-bg:#fff}:is(.dep-none,.docst-none) .st-btn{border-style:dashed;border-width:1.5px}
 .dep-communicate-to{--dep:#1d4ed8;--dep-bg:#e0eaff}
 .dep-communicate-from{--dep:#0f766e;--dep-bg:#d5f5ef}
 .dep-uncertain{--dep:#a15c00;--dep-bg:#fff1d6}.dep-uncertain .st-btn{border-radius:4px}
@@ -563,12 +563,11 @@ html.cs-open body{padding-bottom:44vh}
 .dep-blocked{--dep:#b42318;--dep-bg:#fde4e1}.dep-blocked .st-btn{border-width:2.5px}
 .st-label{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;font-size:11px;font-weight:800;color:var(--dep);transition:max-width .25s ease,opacity .2s ease,margin .25s ease}
 .st-info{display:inline-grid;place-items:center;width:0;height:18px;overflow:hidden;opacity:0;border-radius:50%;border:1px solid transparent;font:italic 700 11px Georgia,serif;color:#1f5f99;cursor:help;transition:width .25s ease,opacity .2s ease,margin .25s ease}
-/* None stays visible at rest as a faint dashed outline so the control is discoverable (t80u). */
-.st:is(.dep-none,.docst-none) .st-btn{opacity:.55;transition:opacity .2s ease}
+/* No status: a clearly visible dashed outline at rest on every tile, in every view (t80u, t81u). */
+.st .st-btn{opacity:1}
 :is(.event,.entry-row):is(:hover,:focus,:focus-within) .st-label,.st.show .st-label{max-width:180px;opacity:1;margin-left:5px}
 :is(.event,.entry-row):is(:hover,:focus,:focus-within) .st-info,.st.show .st-info{width:18px;opacity:1;margin-left:4px;border-color:#8fa3b8}
-:is(.event,.entry-row):is(:hover,:focus,:focus-within) .st .st-btn,.st.show .st-btn{opacity:1}
-@media (hover:none){.st:is(.dep-none,.docst-none) .st-btn{opacity:.5}.st-info{width:18px;opacity:.8;margin-left:4px;border-color:#b8c3cf}}
+@media (hover:none){.st-info{width:18px;opacity:.8;margin-left:4px;border-color:#b8c3cf}}
 .dep-pop{position:fixed;z-index:60;background:var(--paper);border:1px solid #8fa3b8;box-shadow:0 10px 30px rgba(23,41,67,.22);border-radius:6px;padding:12px 14px;font-size:13px;line-height:1.4}
 .dep-pop-h{font-weight:800;margin:0 0 8px}.dep-pop-h small{font-weight:600;color:var(--muted);margin-left:6px}
 .dep-pop ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}

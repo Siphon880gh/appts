@@ -151,16 +151,28 @@ export function backlinks(doc, entryId) {
  * is blank, from its "Issued" date, which the record does have); a home health authorization is the
  * span start..end. Nothing is guessed: with no start date at all there is no span.
  */
+// Deadline-bearing entries (t81u): any type with a "Valid until", "Respond by", or "Deadline" date is a
+// span from its own start date (Valid from, else the type's main date such as Opened or the notice Date).
+const END_IDS = ['valid_until', 'respond_by', 'deadline'];
+export function spanFields(type) {
+  if (!type) return null;
+  if (type.id === 'hh_auth') return { start: 'start', end: 'end' };
+  const ids = new Set((type.fields || []).filter(f => f.kind === 'date').map(f => f.id));
+  const end = END_IDS.find(id => ids.has(id)); if (!end) return null;
+  if (ids.has('valid_from')) return { start: 'valid_from', end, fallback: ids.has('issued') ? 'issued' : '' };
+  const start = type.primaryDateField && type.primaryDateField !== end && ids.has(type.primaryDateField) ? type.primaryDateField : '';
+  return start ? { start, end } : null;
+}
 export function spanFor(type, entry) {
   if (!type || !entry) return null;
-  const v = entry.values || {}, ok = d => DATE_RE.test(d || '');
-  if (type.id === 'hh_auth' && ok(v.start)) return { start: v.start, startField: 'start', end: ok(v.end) ? v.end : '', endField: 'end' };
-  const ids = new Set((type.fields || []).map(f => f.id));
-  if (ids.has('valid_until') && ok(v.valid_until)) {
-    if (ok(v.valid_from)) return { start: v.valid_from, startField: 'valid_from', end: v.valid_until, endField: 'valid_until' };
-    if (ok(v.issued)) return { start: v.issued, startField: 'issued', end: v.valid_until, endField: 'valid_until', fromIssued: true };
-  }
-  return null;
+  const v = entry.values || {}, ok = d => DATE_RE.test(d || ''), f = spanFields(type);
+  if (!f) return null;
+  if (type.id === 'hh_auth') return ok(v.start) ? { start: v.start, startField: 'start', end: ok(v.end) ? v.end : '', endField: 'end' } : null;
+  if (!ok(v[f.end])) return null;
+  let span = null;
+  if (ok(v[f.start])) span = { start: v[f.start], startField: f.start, end: v[f.end], endField: f.end };
+  else if (f.fallback && ok(v[f.fallback])) span = { start: v[f.fallback], startField: f.fallback, end: v[f.end], endField: f.end, fromIssued: true };
+  return span && span.start <= span.end ? span : null;
 }
 /** The date an entry sits at in lists: the start of its authorization period, else its main date. */
 export function displayDate(type, entry) { return spanFor(type, entry)?.start || primaryDate(type, entry); }
@@ -466,6 +478,14 @@ export const NEEDS_INPUT_RULES = [
       hint: id === 'valid_from' && has('issued') ? `Issued ${formatDate(v.issued)}` : '' }));
   },
 ];
+// Deadline entries (an appeal's Deadline, an insurance event's Respond by) that have the end but not
+// their own start date: ask for the start so the span can show (t81u). Letters and home health are above.
+NEEDS_INPUT_RULES.push((doc, entry, type) => {
+  const f = spanFields(type), v = entry.values || {};
+  if (!f || type.id === 'hh_auth' || f.fallback !== undefined || !DATE_RE.test(v[f.end] || '') || DATE_RE.test(v[f.start] || '')) return [];
+  const field = type.fields.find(x => x.id === f.start);
+  return field ? [{ key: `${entry.id}:${f.start}`, entryId: entry.id, fieldId: f.start, kind: 'date', label: field.label, why: `Start date for the ${type.fields.find(x => x.id === f.end).label} window`, hint: '' }] : [];
+});
 export function needsInput(doc, { conditionId = '' } = {}) {
   const out = [];
   for (const e of doc.entries) {

@@ -337,3 +337,24 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   ok(Array.isArray(S.TIPS) && S.TIPS.every(t => t.id && typeof t.applies === 'function' && typeof t.text === 'function'), 'tips are an extensible table');
   console.log('PASS: tips.');
 }
+
+// ---- t81u: deadline-bearing entries are spans from their own start date
+{
+  const doc = structuredClone(blank);
+  doc.conditions.push({ id: 'c1', name: 'Heel', status: 'active', color: '#336699' });
+  const add = (id, typeId, values) => { const e = { id, conditionId: 'c1', typeId, title: id, values, tagIds: [] }; doc.entries.push(e); return e; };
+  const den = add('den', 'insurance_event', { date: '2026-11-09', event_kind: 'Denied', respond_by: '2027-01-13' });
+  const ap = add('ap', 'appeal', { status: 'Open', opened: '2026-11-18', deadline: '2027-01-13' });
+  const ap2 = add('ap2', 'appeal', { status: 'Open', deadline: '2027-01-13' });
+  const bad = add('bad', 'appeal', { status: 'Open', opened: '2027-02-01', deadline: '2027-01-13' });
+  const T = id => S.typeById(doc, id);
+  eq(S.spanFor(T('insurance_event'), den), { start: '2026-11-09', startField: 'date', end: '2027-01-13', endField: 'respond_by' }, 'denial notice: notice date .. Respond by');
+  eq(S.spanFor(T('appeal'), ap), { start: '2026-11-18', startField: 'opened', end: '2027-01-13', endField: 'deadline' }, 'appeal: Opened .. Deadline');
+  ok(S.spanFor(T('appeal'), ap2) === null && S.spanFor(T('appeal'), bad) === null, 'no start, or start after the end: no span');
+  eq(S.entryEvents(doc, den).map(e => [e.date, !!e.span]), [['2026-11-09', true]], 'timeline: the denial sits at its notice date, the Respond by folds in');
+  ok(S.upcoming(doc, { from: '2026-11-19' }).some(e => e.key === 'den:respond_by') && S.upcoming(doc, { from: '2026-11-19' }).some(e => e.key === 'ap:deadline'), 'Upcoming still lists Respond by and Deadline');
+  eq(S.needsInput(doc).map(i => i.key), ['ap2:opened'], 'an appeal with a deadline but no Opened date asks for it');
+  eq(S.tipsFor(doc, den, { from: '2026-11-19' })[0].text, 'You have until Jan 13, 2027 to appeal.', 'denial tip still from Respond by');
+  ok(S.spanFields(T('visit')) === null && S.spanFields(T('supply')) === null, 'types without a deadline field have no span');
+  console.log('PASS: deadline spans.');
+}

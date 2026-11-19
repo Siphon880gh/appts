@@ -102,6 +102,8 @@ An authorization or referral shows at the **start** of the period it covers, not
 
 The period runs from **Valid from** to **Valid until** on a letter (from **Start** to **End** on a home health authorization). When a letter has no Valid from, the row starts at its recorded **Issued** date and says *from Issued*; nothing is written to the record. Upcoming and Next up still list *Valid until* as its own deadline. Printing shows every range in full.
 
+Deadlines work the same way: an insurance event with **Respond by** runs from its notice **Date**, and an appeal with a **Deadline** runs from its **Opened** date (any type with a Valid until, Respond by, or Deadline date and its own start date). It sits at the start ("–Nov 9, 2026") and expands to "Nov 9, 2026 – Jan 13, 2027 · Open · 55 days left". Without a start date there is no span, and the entry is listed under Need your input instead.
+
 Letters gained the optional **Valid from** date with document version 4 (added right after Issued in built-in letter types; backed up first, records untouched, a field you removed stays removed).
 
 ### Need your input
@@ -143,7 +145,7 @@ Every tile on the Timeline, Upcoming, Next up, and condition pages has a small s
 | hourglass purple | Pending | Waiting on results or an authorization. |
 | ⊘ red | Blocked | Can't go ahead until something it depends on clears. |
 
-With no status, the icon stays visible as a faint dashed circle so it is easy to find. The label shows while you hover the tile or after a tap and eases closed otherwise (no animation with reduced motion). The **(i)** beside it explains every status. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
+With no status, both icons stay visible on every tile as dark dashed outlines. The label shows while you hover the tile or after a tap and eases closed otherwise (no animation with reduced motion). The **(i)** beside it explains every status. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
 
 ## Timeline and Upcoming
 

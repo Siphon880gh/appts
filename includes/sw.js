@@ -104,6 +104,9 @@ self.addEventListener('fetch', event => {
   if (url.origin !== location.origin || request.method !== 'GET') return;
   if (request.headers.get('X-Appts-Fill') === '1') return;
   if (url.pathname.endsWith('/sw.php')) return;
-  if (offlineOn === false) { if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => savedShell(request))); return; }
-  event.respondWith(readMode().then(on => on ? offlineResponse(request, url) : (request.mode === 'navigate' ? fetch(request).catch(() => savedShell(request)) : fetch(request))));
+  // App code (JS/CSS) always revalidates with the server (a 304 when unchanged), so a copy the browser
+  // cached by guesswork can never keep running after an update (t81u).
+  const code = /\.(m?js|css)$/.test(url.pathname), online = () => code ? fetch(request, { cache: 'no-cache' }) : fetch(request);
+  if (offlineOn === false) { if (request.mode === 'navigate') event.respondWith(fetch(request).catch(() => savedShell(request))); else if (code) event.respondWith(online()); return; }
+  event.respondWith(readMode().then(on => on ? offlineResponse(request, url) : (request.mode === 'navigate' ? fetch(request).catch(() => savedShell(request)) : online())));
 });

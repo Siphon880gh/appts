@@ -20,7 +20,8 @@ export function spanHTML(doc, entry, span, { key = entry.id } = {}) {
   const open = openSpans.has(key), t = S.today();
   const active = span.start <= t && (!span.end || span.end >= t), ended = span.end && span.end < t;
   const related = S.spanRelated(doc, entry);
-  const state = active ? `<span class="span-state active">Active${span.end ? ` · ${daysLeft(span.end)}` : ''}</span>` : ended ? '<span class="span-state ended">Ended</span>' : '<span class="span-state future">Not started</span>';
+  const word = ['letter', 'hh_auth'].includes(entry.typeId) ? 'Active' : 'Open';
+  const state = active ? `<span class="span-state active">${word}${span.end ? ` · ${daysLeft(span.end)}` : ''}</span>` : ended ? '<span class="span-state ended">Ended</span>' : '<span class="span-state future">Not started</span>';
   return `<span class="span-date${open ? ' open' : ''}" data-span="${esc(key)}"><span class="span-line"><span class="span-toggle" role="button" tabindex="0" data-span-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Show'} the full date range" title="${open ? 'Collapse to the start date' : 'Show the full date range'}">–</span><time class="span-start" datetime="${esc(span.start)}">${esc(S.formatDate(span.start))}</time><span class="span-full">${span.end ? `&nbsp;–&nbsp;<time datetime="${esc(span.end)}">${esc(S.formatDate(span.end))}</time>` : '&nbsp;– no end date'}</span></span>
     <span class="span-sub">${span.fromIssued ? '<small>from Issued</small> ' : ''}${state}</span>
     <span class="span-related">${related.length ? `<ul>${related.map(r => `<li><time datetime="${esc(r.date)}">${esc(S.formatDate(r.date))}</time> ${esc(r.label)}</li>`).join('')}</ul>` : '<small>No other dates in this period.</small>'}</span></span>`;
