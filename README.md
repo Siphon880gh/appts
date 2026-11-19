@@ -151,6 +151,8 @@ With no status, both icons stay visible on every tile as dark dashed outlines. A
 
 The timeline groups events by month and marks today. Filter by condition, past or upcoming, text, **entry type** (chips show only the types that appear in the timeline), and **one or more tags**. Type chips combine with OR; tag chips with AND.
 
+On long Timeline and condition pages, once the **Quick preview** switch scrolls out of view a slim strip with the same switch stays at the top of the window (not in print). Both switches are the same setting.
+
 **Date status** and **Document** rows filter by the two icons on each tile (Will communicate to/from, Uncertain, Pending, Blocked; OK, Need scan, Took pic). The chips use the tile icons and colors and show how many entries have each. Within a row they combine with OR; across rows, and with type, tag, and text filters, with AND. **All entries** and **Clear filters** reset them, and saved views keep them. Condition pages have the same two rows.
 
 ### Disruptions

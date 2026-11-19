@@ -137,6 +137,22 @@ export function setQuickPreview(on) {
 }
 export const quickPreviewToggle = () => `<button type="button" class="qp-toggle" data-action="toggle-quick-preview" aria-pressed="${quickPreviewOn()}" title="When on, hover an entry to preview its notes and key highlight"><span class="qp-switch" aria-hidden="true"></span>Quick preview</button>`;
 document.documentElement.classList.toggle('qp-on', quickPreviewOn());
+// Sticky Quick preview (t89u): once the page's own toggle scrolls out of view, a copy floats at the top right so it
+// stays reachable on long pages. Both buttons share data-action, so setQuickPreview keeps them in sync.
+let qpFloat = null, qpRaf = 0;
+export function syncQuickPreviewFloat() {
+  qpRaf = 0;
+  const own = [...document.querySelectorAll('#app .qp-toggle')];
+  const gone = own.length > 0 && own.every(b => { const r = b.getBoundingClientRect(); return r.bottom < 4 || (!r.width && !r.height); });
+  if (!gone && !qpFloat) return;
+  if (!qpFloat) {
+    qpFloat = document.createElement('div'); qpFloat.id = 'qp-float'; qpFloat.className = 'qp-float'; qpFloat.hidden = true;
+    qpFloat.innerHTML = quickPreviewToggle(); document.body.append(qpFloat);
+  }
+  if (qpFloat.hidden === gone) { qpFloat.querySelector('button').setAttribute('aria-pressed', String(quickPreviewOn())); qpFloat.hidden = !gone; }
+}
+const qpSchedule = () => { if (!qpRaf) qpRaf = requestAnimationFrame(syncQuickPreviewFloat); };
+addEventListener('scroll', qpSchedule, { passive: true }); addEventListener('resize', qpSchedule);
 /** Note HTML -> plain text with its paragraphs and line breaks kept (never inserted as HTML). */
 export function noteText(notes) {
   if (!notes) return '';

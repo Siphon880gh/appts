@@ -632,3 +632,15 @@ html.cs-open body{padding-bottom:44vh}
 /* Touch: a larger tap area for the status icons without changing their drawn size or the layout (kept clear of the title and the (i)). */
 @media (pointer:coarse){.st-btn{position:relative}.st-btn::after{content:'';position:absolute;inset:-6px -5px}.st-info{position:relative;z-index:1}}
 @media print{.tile-details{display:block;-webkit-line-clamp:unset;overflow:visible}.st-group{border:0;padding-right:0}}
+/* Sticky Quick preview (t89u): a slim opaque strip at the top, toggle at the right edge of the content column, once the
+   page's own toggle has scrolled away. Tiles scroll under it like under a sticky header, so it never sits on top of one.
+   Clear of the header and its "…" menu (scrolled off by then), the AI corner button, the status toast and the
+   Clinical significance panel (all at the bottom). Respects safe areas on iPad. */
+.qp-float{position:fixed;z-index:25;top:0;left:0;right:0;display:flex;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 6px) max(5vw,calc((100vw - 1320px)/2),calc(env(safe-area-inset-right,0px) + 16px)) 6px;background:var(--bg);border-bottom:1px solid var(--line)}
+@media (max-width:640px){.qp-float{padding-left:16px;padding-right:calc(env(safe-area-inset-right,0px) + 16px)}}
+.qp-float[hidden]{display:none}
+.qp-float .qp-toggle{border-color:#c3ccd6}
+@media (prefers-reduced-motion:no-preference){.qp-float:not([hidden]){animation:qp-float-in .15s ease-out}}
+@keyframes qp-float-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media print{.qp-float{display:none!important}}
+.st-group:last-child{border-right:0;padding-right:0} /* no stray divider when nothing follows the status icons */

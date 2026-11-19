@@ -9,7 +9,7 @@ import { imageURL } from './images.js';
 import { pdfThumbHTML, clearPdfThumbs, loadThumbVersions } from './pdfThumbs.js';
 import { DEMO_USERNAME, DEMO_PASSWORD } from './demoAccount.js';
 import { store, save, notice, remove, put } from './store.js';
-import { esc, condNameHTML, condOptionAttrs, relLabel, eventTime, itemIcons, quickPreviewToggle, setQuickPreview, quickPreviewOn, plural, searchBox, eventRow, entryRow, typeChip, tagFilterChip, statusChip, tagChip, closeDialog, hhPanel } from './ui.js';
+import { esc, condNameHTML, condOptionAttrs, relLabel, eventTime, itemIcons, quickPreviewToggle, setQuickPreview, quickPreviewOn, syncQuickPreviewFloat, plural, searchBox, eventRow, entryRow, typeChip, tagFilterChip, statusChip, tagChip, closeDialog, hhPanel } from './ui.js';
 import { highlightsHTML, toggleHighlights, toggleHighlightSize, closeHighlights, csOpen, flashEntry, openHighlight, openHighlightForm, deleteHighlight } from './highlights.js';
 import { openEntryForm, openEntryDetail, deleteEntry, openConditionForm, openMemo, openViewer, openQuickUpload, attachmentsHTML } from './forms.js';
 import { renderTypes, openTypeEditor } from './typesPage.js';
@@ -252,6 +252,7 @@ function render() {
   else if (view === 'documents') renderDocuments();
   else if (view === 'types') app.innerHTML = renderTypes();
   else renderOverview();
+  syncQuickPreviewFloat();
 }
 store.render = render;
 // Esc closes the docked Clinical significance panel when no dialog or popover is up (t67u).

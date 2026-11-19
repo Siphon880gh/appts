@@ -308,6 +308,28 @@ try:
         pg.click('[data-action=clear-cond-filters]'); pg.wait_for_timeout(200)
         ok(pg.locator('.entry-row').count() == allr, 'Clear filters resets it')
 
+        # ---- t89u: Quick preview stays reachable far down long pages
+        def qp_sticky(p, tag, tap=False):
+            go(p, '#/timeline'); p.wait_for_selector('section.month'); p.click('[data-action=tl-all]'); p.evaluate('scrollTo(0, 0)'); p.wait_for_timeout(200)
+            ok(p.locator('#qp-float:not([hidden])').count() == 0, f'{tag}: no floating toggle while the page toggle is in view')
+            p.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); p.wait_for_timeout(300)
+            fl = p.locator('#qp-float .qp-toggle'); ok(fl.is_visible() and fl.bounding_box()['y'] >= 0 and fl.bounding_box()['y'] < 80, f'{tag}: scrolled far down, Quick preview floats at the top')
+            was = p.evaluate("document.documentElement.classList.contains('qp-on')")
+            (fl.tap() if tap else fl.click()); p.wait_for_timeout(200)
+            ok(p.evaluate("document.documentElement.classList.contains('qp-on')") != was and fl.get_attribute('aria-pressed') == p.locator('#app .qp-toggle').first.get_attribute('aria-pressed') == str(not was).lower(), f'{tag}: toggling from the floating copy works and the page toggle stays in sync')
+            (fl.tap() if tap else fl.click()); p.wait_for_timeout(200)
+            ok(p.evaluate("document.documentElement.classList.contains('qp-on')") == was, f'{tag}: and back')
+            p.evaluate('scrollTo(0, 0)'); p.wait_for_timeout(300)
+            ok(p.locator('#qp-float:not([hidden])').count() == 0, f'{tag}: back at the top it tucks away again')
+            p.emulate_media(media='print'); p.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); p.wait_for_timeout(300)
+            ok(not p.locator('#qp-float .qp-toggle').is_visible(), f'{tag}: never printed'); p.emulate_media(media='screen'); p.evaluate('scrollTo(0, 0)')
+        qp_sticky(pg, 'desktop')
+        ipq = page_for(820, 1180, has_touch=True, is_mobile=True); login(ipq); qp_sticky(ipq, 'iPad', tap=True); ipq.context.close()
+        go(pg, '#/c/cond-knee'); pg.wait_for_selector('.type-section'); pg.evaluate('scrollTo(0, document.documentElement.scrollHeight)'); pg.wait_for_timeout(300)
+        ok(pg.locator('#qp-float .qp-toggle').is_visible(), 'condition page: the floating toggle shows when scrolled down too')
+        go(pg, '#/'); pg.wait_for_timeout(300)
+        ok(pg.locator('#qp-float:not([hidden])').count() == 0, 'pages without Quick preview never show it')
+
         ok(not errors, f'no page errors: {errors[:3]}')
         browser.close()
 finally:
