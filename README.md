@@ -151,6 +151,8 @@ With no status, both icons stay visible on every tile as dark dashed outlines. T
 
 The timeline groups events by month and marks today. Filter by condition, past or upcoming, text, **entry type** (chips show only the types that appear in the timeline), and **one or more tags**. Type chips combine with OR; tag chips with AND.
 
+**Date status** and **Document** rows filter by the two icons on each tile (Will communicate to/from, Uncertain, Pending, Blocked; OK, Need scan, Took pic). The chips use the tile icons and colors and show how many entries have each. Within a row they combine with OR; across rows, and with type, tag, and text filters, with AND. **All entries** and **Clear filters** reset them, and saved views keep them. Condition pages have the same two rows.
+
 ### Disruptions
 
 **Disruptions** is a built-in filter at the top of the Timeline. It gathers insurance denials, missed, cancelled, or rescheduled visits, delays and backorders, approvals that are paused or pending, appeals, clinical events, and other care disruptions. It works across your own entry types too, because it reads the values you chose, free-text ones included.

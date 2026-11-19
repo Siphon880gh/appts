@@ -600,3 +600,6 @@ html.cs-open body{padding-bottom:44vh}
 .entry-tip.past{color:var(--muted)}.entry-tip.past svg{color:var(--muted)}
 .entry-tip.block{display:flex;margin:0 0 12px;padding:8px 12px;background:#fffbea;border-left:3px solid #e2b400;font-size:13px;font-style:normal;color:var(--ink)}
 @media print{.entry-tip{color:#000!important}}
+/* Status filter chips (t82u): the tile icons, small, in the chip */
+.status-chip{gap:6px}.status-chip .st{order:0}.status-chip .st-btn{width:18px;height:18px;cursor:inherit}.status-chip .st-btn svg{width:11px;height:11px}
+.status-chip.zero{opacity:.6}.status-chip.zero[aria-pressed=true]{opacity:1}

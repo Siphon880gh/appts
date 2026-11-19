@@ -358,3 +358,27 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   ok(S.spanFields(T('visit')) === null && S.spanFields(T('supply')) === null, 'types without a deadline field have no span');
   console.log('PASS: deadline spans.');
 }
+
+// ---- t82u: filter by date status and document state
+{
+  const doc = structuredClone(demo);
+  const ids = doc.entries.slice(0, 4).map(e => e.id);
+  Object.assign(S.entryById(doc, ids[0]), { dependency: 'pending', docState: 'ok' });
+  Object.assign(S.entryById(doc, ids[1]), { dependency: 'blocked', docState: 'need-scan' });
+  Object.assign(S.entryById(doc, ids[2]), { dependency: 'pending' });
+  const got = o => S.filterEntries(doc, o).map(e => e.id).sort();
+  eq(got({ depIds: ['pending'] }), [ids[0], ids[2]].sort(), 'date status filter');
+  eq(got({ depIds: ['pending', 'blocked'] }), [ids[0], ids[1], ids[2]].sort(), 'statuses in one set combine with OR');
+  eq(got({ depIds: ['pending'], docIds: ['ok'] }), [ids[0]], 'date status AND document state');
+  eq(got({ docIds: ['need-scan'], typeIds: [S.entryById(doc, ids[1]).typeId] }), [ids[1]], 'combines with type filters');
+  ok(S.filterEvents(doc, S.allEvents(doc), { depIds: ['blocked'] }).every(ev => ev.entryId === ids[1]), 'timeline events filter by their entry status');
+  eq(S.statusCounts(doc.entries, 'dependency', S.DEPENDENCY).map(x => [x.state.id, x.count]), [['communicate-to', 0], ['communicate-from', 0], ['uncertain', 0], ['pending', 2], ['blocked', 1]], 'chip counts for every state, none excluded');
+  const st = { ...S.defaultTimelineState(), depIds: new Set(['pending']), docIds: new Set(['ok']) };
+  ok(!S.timelineIsDefault(st) && S.timelineIsDefault(S.defaultTimelineState()), 'status filters count as filters; All entries clears them');
+  const v = S.viewFromState(doc, 'Pending scans', st);
+  eq([v.depIds, v.docIds], [['pending'], ['ok']], 'saved views keep the status filters');
+  doc.filters = [...(doc.filters || []), v];
+  ok(S.viewIsActive(doc, v, st) && !S.viewIsActive(doc, v, S.defaultTimelineState()), 'view active only with the same status filters');
+  eq([...S.stateFromView(doc, { ...v, depIds: ['pending', 'bogus'], docIds: undefined }).depIds], ['pending'], 'unknown statuses dropped; older views without them work');
+  console.log('PASS: status filters.');
+}

@@ -9,7 +9,7 @@ import { imageURL } from './images.js';
 import { pdfThumbHTML, clearPdfThumbs, loadThumbVersions } from './pdfThumbs.js';
 import { DEMO_USERNAME, DEMO_PASSWORD } from './demoAccount.js';
 import { store, save, notice, remove, put } from './store.js';
-import { esc, condNameHTML, condOptionAttrs, relLabel, eventTime, itemIcons, quickPreviewToggle, setQuickPreview, quickPreviewOn, plural, searchBox, eventRow, entryRow, typeChip, tagFilterChip, tagChip, closeDialog, hhPanel } from './ui.js';
+import { esc, condNameHTML, condOptionAttrs, relLabel, eventTime, itemIcons, quickPreviewToggle, setQuickPreview, quickPreviewOn, plural, searchBox, eventRow, entryRow, typeChip, tagFilterChip, statusChip, tagChip, closeDialog, hhPanel } from './ui.js';
 import { highlightsHTML, toggleHighlights, toggleHighlightSize, closeHighlights, csOpen, flashEntry, openHighlight, openHighlightForm, deleteHighlight } from './highlights.js';
 import { openEntryForm, openEntryDetail, deleteEntry, openConditionForm, openMemo, openViewer, openQuickUpload, attachmentsHTML } from './forms.js';
 import { renderTypes, openTypeEditor } from './typesPage.js';
@@ -20,8 +20,8 @@ import { queueing, withPending } from './outbox.js';
 const app = document.querySelector('#app');
 const ui = {
   overviewQuery: '',
-  condition: { id: '', typeIds: new Set(), tagIds: new Set(), query: '' },
-  timeline: { conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), query: '', disruptions: false, disEdit: false },
+  condition: { id: '', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' },
+  timeline: { conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '', disruptions: false, disEdit: false },
   docs: { kinds: new Set(), labelIds: new Set(), conditionId: '', query: '', group: 'label' },
 };
 const toggle = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); };
@@ -98,12 +98,13 @@ function renderCondition(id) {
   const doc = store.doc, c = doc.conditions.find(x => x.id === id);
   if (!c) { app.innerHTML = '<div class="empty"><h2>Condition not found</h2><p><a href="#/">Back to all conditions</a></p></div>'; return; }
   const f = ui.condition;
-  if (f.id !== id) Object.assign(f, { id, typeIds: new Set(), tagIds: new Set(), query: '' });
+  if (f.id !== id) Object.assign(f, { id, typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' });
   const all = doc.entries.filter(e => e.conditionId === id);
   const presentTypes = S.sortTypes(doc.types.filter(t => all.some(e => e.typeId === t.id)));
   const presentTags = doc.tags.filter(t => all.some(e => (e.tagIds || []).includes(t.id)));
-  const shown = S.filterEntries(doc, { conditionId: id, typeIds: [...f.typeIds], tagIds: [...f.tagIds], query: f.query });
-  const filtered = f.typeIds.size || f.tagIds.size || f.query.trim();
+  const shown = S.filterEntries(doc, { conditionId: id, typeIds: [...f.typeIds], tagIds: [...f.tagIds], depIds: [...f.depIds], docIds: [...f.docIds], query: f.query });
+  const filtered = f.typeIds.size || f.tagIds.size || f.depIds.size || f.docIds.size || f.query.trim();
+  const depCounts = S.statusCounts(all, 'dependency', S.DEPENDENCY), docCounts = S.statusCounts(all, 'docState', S.DOC_STATES);
   const sections = S.sortTypes(doc.types).map(t => {
     const list = shown.filter(e => e.typeId === t.id);
     if (!list.length) return '';
@@ -122,7 +123,9 @@ function renderCondition(id) {
       ${highlightsHTML(doc, c)}
       <div class="filters" aria-label="Filter this condition"><div class="row">${searchBox('cond-search', f.query, 'Search this condition', 'Search this condition…')}<span class="filter-summary">${filtered ? `Showing ${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}</span>${filtered ? '<button type="button" class="link" data-action="clear-cond-filters">Clear filters</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>
       ${presentTypes.length > 1 ? `<div class="row chips"><span class="chip-label">Types</span>${presentTypes.map(t => typeChip(t, all.filter(e => e.typeId === t.id).length, f.typeIds.has(t.id), 'cond-type')).join('')}</div>` : ''}
-      ${presentTags.length ? `<div class="row chips"><span class="chip-label">Tags</span>${presentTags.map(t => tagFilterChip(t, all.filter(e => (e.tagIds || []).includes(t.id)).length, f.tagIds.has(t.id), 'cond-tag')).join('')}</div>` : ''}</div>
+      ${presentTags.length ? `<div class="row chips"><span class="chip-label">Tags</span>${presentTags.map(t => tagFilterChip(t, all.filter(e => (e.tagIds || []).includes(t.id)).length, f.tagIds.has(t.id), 'cond-tag')).join('')}</div>` : ''}
+      ${depCounts.length ? `<div class="row chips" id="cond-deps"><span class="chip-label">Date status</span>${depCounts.map(x => statusChip('dep', x.state, x.count, f.depIds.has(x.state.id), 'cond-dep')).join('')}</div>` : ''}
+      ${docCounts.length ? `<div class="row chips" id="cond-docs"><span class="chip-label">Document</span>${docCounts.map(x => statusChip('doc', x.state, x.count, f.docIds.has(x.state.id), 'cond-doc')).join('')}</div>` : ''}</div>
       ${sections || (all.length ? '<div class="empty"><p>No entries match these filters.</p></div>' : `<div class="empty"><h2>Nothing recorded yet</h2><p class="muted">Start with the doctor you see for this condition, or your next visit.</p></div>`)}
       ${unused.length ? `<div class="rule"><h3>Add another kind of record</h3><div class="add-more">${unused.map(t => `<button type="button" data-action="add-entry" data-id="${esc(t.id)}">${typeBadge(t, 'sm')} ${esc(t.singular)}</button>`).join('')}</div></div>` : ''}
     </div><aside>
@@ -154,7 +157,8 @@ function renderTimeline() {
   const types = S.timelineTypes(doc, base), tags = S.timelineTags(doc, base);
   for (const id of t.typeIds) if (!types.some(x => x.type.id === id)) t.typeIds.delete(id);
   for (const id of t.tagIds) if (!tags.some(x => x.tag.id === id)) t.tagIds.delete(id);
-  const events = S.filterEvents(doc, base, { typeIds: [...t.typeIds], tagIds: [...t.tagIds], query: t.query });
+  t.depIds ||= new Set(); t.docIds ||= new Set();
+  const events = S.filterEvents(doc, base, { typeIds: [...t.typeIds], tagIds: [...t.tagIds], depIds: [...t.depIds], docIds: [...t.docIds], query: t.query });
   const asc = t.range === 'upcoming', ordered = asc ? events : [...events].reverse();
   const months = new Map();
   for (const ev of ordered) { const m = ev.date.slice(0, 7); if (!months.has(m)) months.set(m, []); months.get(m).push(ev); }
@@ -171,11 +175,11 @@ function renderTimeline() {
     }).join('');
     return `<section class="month"><h3><span>${esc(new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</span><span>${plural(list.length, 'item')}</span></h3><ul class="event-list">${rows}</ul></section>`;
   }).join('');
-  const filtered = t.typeIds.size || t.tagIds.size || t.query.trim();
+  const filtered = t.typeIds.size || t.tagIds.size || t.depIds.size || t.docIds.size || t.query.trim();
   const disCount = all.filter(disOf).length;
   // Filter panel (t50u): Views / Filter / Types / Tags rows with one label column, then a result line.
   const views = S.savedViews(doc), activeView = views.find(v => S.viewIsActive(doc, v, t));
-  const changed = t.typeIds.size || t.tagIds.size || t.disruptions || t.conditionId || t.range !== 'all';
+  const changed = t.typeIds.size || t.tagIds.size || t.depIds.size || t.docIds.size || t.disruptions || t.conditionId || t.range !== 'all';
   const viewChip = v => { const on = S.viewIsActive(doc, v, t); return `<span class="view-chip-wrap${on ? ' on' : ''}"><button type="button" class="view-chip" data-action="tl-view" data-id="${esc(v.id)}" aria-pressed="${on}" title="Show the saved view “${esc(v.name)}”">★ ${esc(v.name)}</button><button type="button" class="view-del" data-action="tl-view-del" data-id="${esc(v.id)}" aria-label="Delete saved view “${esc(v.name)}”" title="Delete this saved view">×</button></span>`; };
   const fpRow = (label, body, attrs = '') => `<div class="fp-row"${attrs}><span class="fp-label">${label}</span><div class="fp-body">${body}</div></div>`;
   const viewsRow = fpRow('Views', `<span class="view-group" id="tl-presets"><button type="button" class="view-chip all-chip" data-action="tl-all" aria-pressed="${S.timelineIsDefault(t)}" title="Turn off every view and filter">All entries</button><button type="button" class="view-chip dis-chip" data-action="tl-disruptions" aria-pressed="${t.disruptions}" title="Insurance denials, missed and cancelled visits, delays, appeals, and other disruptions">⚠ Disruptions <span class="count">${disCount}</span></button></span>${views.map(viewChip).join('')}${changed && !activeView ? '<button type="button" class="link fp-save" data-action="tl-view-save">+ Save current view</button>' : ''}${t.disruptions ? `<button type="button" class="dis-edit" data-action="tl-dis-edit" aria-pressed="${t.disEdit}">${t.disEdit ? 'Done editing' : 'Edit Disruption mode'}</button>` : ''}`, ' id="tl-views"');
@@ -184,14 +188,19 @@ function renderTimeline() {
       ${searchBox('tl-search', t.query, 'Search the timeline', 'Search the timeline…')}`, ' id="tl-filter"');
   const typesRow = fpRow('Types', `<div class="fp-chips" id="tl-types">${types.map(x => typeChip(x.type, x.count, t.typeIds.has(x.type.id), 'tl-type')).join('') || '<span class="muted">No dated entries yet.</span>'}</div>`);
   const tagsRow = tags.length ? fpRow('Tags', `<div class="fp-chips" id="tl-tags">${tags.map(x => tagFilterChip(x.tag, x.count, t.tagIds.has(x.tag.id), 'tl-tag')).join('')}</div>${t.tagIds.size > 1 ? '<span class="filter-summary">Showing items with all selected tags</span>' : ''}`) : '';
+  // Status filters (t82u): the two icon sets on the tiles, with the same icons and colors.
+  const baseEntries = [...new Set(base.map(e => e.entryId))].map(id => S.entryById(doc, id));
+  const depCounts = S.statusCounts(baseEntries, 'dependency', S.DEPENDENCY), docCounts = S.statusCounts(baseEntries, 'docState', S.DOC_STATES);
+  const statusRows = (depCounts.length ? fpRow('Date status', `<div class="fp-chips" id="tl-deps">${depCounts.map(x => statusChip('dep', x.state, x.count, t.depIds.has(x.state.id), 'tl-dep')).join('')}</div>`) : '')
+    + (docCounts.length ? fpRow('Document', `<div class="fp-chips" id="tl-docs">${docCounts.map(x => statusChip('doc', x.state, x.count, t.docIds.has(x.state.id), 'tl-doc')).join('')}</div>`) : '');
   // Result line: how many, and what is narrowing it, with one way out.
   const cond = t.conditionId && doc.conditions.find(c => c.id === t.conditionId);
   const by = [activeView ? `view “${activeView.name}”` : t.disruptions ? 'disruptions' : '', cond ? `condition ${cond.name}` : '', t.range !== 'all' ? t.range : '',
-    ...[...t.typeIds].map(id => `type ${S.typeById(doc, id)?.name || id}`), ...[...t.tagIds].map(id => `tag ${S.tagDisplayLabel(doc, doc.tags.find(x => x.id === id))}`), t.query.trim() ? `search “${t.query.trim()}”` : ''].filter(Boolean);
+    ...[...t.typeIds].map(id => `type ${S.typeById(doc, id)?.name || id}`), ...[...t.tagIds].map(id => `tag ${S.tagDisplayLabel(doc, doc.tags.find(x => x.id === id))}`), ...[...t.depIds].map(id => `date status ${S.DEPENDENCY.find(d => d.id === id)?.label || id}`), ...[...t.docIds].map(id => `document ${S.DOC_STATES.find(d => d.id === id)?.label || id}`), t.query.trim() ? `search “${t.query.trim()}”` : ''].filter(Boolean);
   const count = t.disEdit ? `${disCount} of ${plural(all.length, 'entry', 'entries')} in disruptions` : `${events.length === all.length ? plural(all.length, 'entry', 'entries') : `${events.length} of ${plural(all.length, 'entry', 'entries')}`}${by.length ? ` · filtered by ${by.map(esc).join(', ')}` : ''}`;
   const result = `<div class="fp-result"><span class="filter-summary" id="tl-count">${count}</span>${filtered ? '<button type="button" class="link" data-action="tl-clear">Clear filters</button>' : by.length ? '<button type="button" class="link" data-action="tl-all">Show all entries</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>`;
   app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">Everything, in order</p><h1>Timeline</h1><p class="muted">Every dated field becomes an event: visits, follow-ups, authorization expirations, appeal deadlines, reorder dates, treatment courses.</p></div></div>
-    <div class="filters fp" aria-label="Timeline filters">${viewsRow}${t.disEdit ? '<p class="dis-banner" role="status"><b>Edit Disruption mode.</b> Grayed-out items are not in the Disruptions filter. Click one to add it, or click an item that is in to take it out. Changes save right away.</p>' : ''}${filterRow}${typesRow}${tagsRow}${result}</div>
+    <div class="filters fp" aria-label="Timeline filters">${viewsRow}${t.disEdit ? '<p class="dis-banner" role="status"><b>Edit Disruption mode.</b> Grayed-out items are not in the Disruptions filter. Click one to add it, or click an item that is in to take it out. Changes save right away.</p>' : ''}${filterRow}${typesRow}${tagsRow}${statusRows}${result}</div>
     ${monthHTML || '<div class="empty"><p>No timeline items match.</p></div>'}`;
   document.querySelector('#tl-cond').onchange = e => { t.conditionId = e.target.value; renderTimeline(); };
   bindSearch('tl-search', v => { t.query = v; });
@@ -273,7 +282,7 @@ async function action(name, id, el) {
       // t67u: a key phrase jumps to its entry on the condition page; clear filters that hide it.
       if (flashEntry(id)) return;
       const e = S.entryById(doc, id); if (!e) return notice('That entry was deleted.');
-      if (route().view === 'c' && route().id === e.conditionId) { Object.assign(ui.condition, { typeIds: new Set(), tagIds: new Set(), query: '' }); render(); if (flashEntry(id)) return notice('Filters cleared to show that entry.'); }
+      if (route().view === 'c' && route().id === e.conditionId) { Object.assign(ui.condition, { typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' }); render(); if (flashEntry(id)) return notice('Filters cleared to show that entry.'); }
       return openEntryDetail(id);
     }
     case 'edit-entry': return openEntryForm(S.entryById(doc, id));
@@ -286,7 +295,11 @@ async function action(name, id, el) {
     case 'delete-condition': if (confirm('Delete this empty condition?')) { await save([remove('condition', id)], 'Condition deleted.'); location.hash = '#/'; } return;
     case 'cond-type': toggle(ui.condition.typeIds, id); return render();
     case 'cond-tag': toggle(ui.condition.tagIds, id); return render();
-    case 'clear-cond-filters': Object.assign(ui.condition, { typeIds: new Set(), tagIds: new Set(), query: '' }); return render();
+    case 'cond-dep': toggle(ui.condition.depIds, id); return render();
+    case 'cond-doc': toggle(ui.condition.docIds, id); return render();
+    case 'tl-dep': toggle(ui.timeline.depIds, id); return render();
+    case 'tl-doc': toggle(ui.timeline.docIds, id); return render();
+    case 'clear-cond-filters': Object.assign(ui.condition, { typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' }); return render();
     case 'timeline-for': ui.timeline.conditionId = id; return;
     case 'tl-range': ui.timeline.range = id; return render();
     case 'tl-type': toggle(ui.timeline.typeIds, id); return render();
@@ -315,7 +328,7 @@ async function action(name, id, el) {
       await save([remove('filter', id)], 'Saved view deleted.'); return;
     }
     case 'toggle-quick-preview': return setQuickPreview(!quickPreviewOn());
-    case 'tl-clear': Object.assign(ui.timeline, { typeIds: new Set(), tagIds: new Set(), query: '' }); return render();
+    case 'tl-clear': Object.assign(ui.timeline, { typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' }); return render();
     case 'doc-kind': toggle(ui.docs.kinds, id); return render();
     case 'doc-label': toggle(ui.docs.labelIds, id); return render();
     case 'doc-group': ui.docs.group = id; return render();

@@ -347,6 +347,8 @@ function clean_filter(array $v): array {
         if (!is_string($cond) || ($cond !== '' && !preg_match(ID_PATTERN, $cond))) $cond = '';
         return ['id' => $id, 'kind' => 'view', 'name' => str_field($v, 'name', 60, true, 'View name'),
             'typeIds' => $ids($v['typeIds'] ?? [], 100), 'tagIds' => $ids($v['tagIds'] ?? [], 100),
+            'depIds' => array_values(array_intersect(array_unique(array_filter(is_array($v['depIds'] ?? null) ? $v['depIds'] : [], 'is_string')), array_slice(DEPENDENCY_STATES, 1))),
+            'docIds' => array_values(array_intersect(array_unique(array_filter(is_array($v['docIds'] ?? null) ? $v['docIds'] : [], 'is_string')), array_slice(DOC_STATES, 1))),
             'disruptions' => !empty($v['disruptions']), 'conditionId' => $cond, 'range' => $range,
             'sortOrder' => is_int($v['sortOrder'] ?? null) ? $v['sortOrder'] : 0, 'updatedAt' => gmdate('c')];
     }

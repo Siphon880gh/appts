@@ -228,12 +228,22 @@ export function timelineTags(doc, events) {
   return doc.tags.filter(t => counts.has(t.id)).sort((a, b) => a.label.localeCompare(b.label)).map(tag => ({ tag, count: counts.get(tag.id) }));
 }
 /** Types: any of the selected (OR). Tags: all of the selected (AND). Query: every word must match. */
-export function filterEvents(doc, events, { typeIds = [], tagIds = [], query = '' } = {}) {
-  const types = new Set(typeIds);
-  return events.filter(ev => (!types.size || types.has(ev.typeId)) && tagIds.every(t => ev.tagIds.includes(t)) && (!query.trim() || matchesSearch(doc, entryById(doc, ev.entryId), query)));
+export function filterEvents(doc, events, { typeIds = [], tagIds = [], query = '', depIds = [], docIds = [] } = {}) {
+  const types = new Set(typeIds), st = statusTest(depIds, docIds);
+  return events.filter(ev => (!types.size || types.has(ev.typeId)) && tagIds.every(t => ev.tagIds.includes(t)) && (!st || st(entryById(doc, ev.entryId))) && (!query.trim() || matchesSearch(doc, entryById(doc, ev.entryId), query)));
 }
 
 // ---- search, filter --------------------------------------------------------
+/** Status filters (t82u): any selected date status (OR) and any selected document state (OR); both sets AND. */
+export function statusTest(depIds = [], docIds = []) {
+  const dep = new Set(depIds), dd = new Set(docIds);
+  if (!dep.size && !dd.size) return null;
+  return e => !!e && (!dep.size || dep.has(e.dependency || '')) && (!dd.size || dd.has(e.docState || ''));
+}
+/** Counts per status for chips: every state except none, with how many entries have it (zero included, so each filter is always there). */
+export function statusCounts(entries, key, states) {
+  return states.filter(s => s.id).map(state => ({ state, count: entries.filter(e => (e?.[key] || '') === state.id).length }));
+}
 const fold = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export function entryText(doc, entry) {
   const type = typeById(doc, entry.typeId);
@@ -249,9 +259,9 @@ export function matchesSearch(doc, entry, query) {
   const text = entryText(doc, entry);
   return words.every(w => text.includes(w));
 }
-export function filterEntries(doc, { conditionId = '', typeIds = [], tagIds = [], query = '' } = {}) {
-  const types = new Set(typeIds);
-  return doc.entries.filter(e => (!conditionId || e.conditionId === conditionId) && (!types.size || types.has(e.typeId)) && tagIds.every(t => (e.tagIds || []).includes(t)) && matchesSearch(doc, e, query));
+export function filterEntries(doc, { conditionId = '', typeIds = [], tagIds = [], query = '', depIds = [], docIds = [] } = {}) {
+  const types = new Set(typeIds), st = statusTest(depIds, docIds);
+  return doc.entries.filter(e => (!conditionId || e.conditionId === conditionId) && (!types.size || types.has(e.typeId)) && tagIds.every(t => (e.tagIds || []).includes(t)) && (!st || st(e)) && matchesSearch(doc, e, query));
 }
 export function conditionStats(doc, conditionId) {
   const entries = doc.entries.filter(e => e.conditionId === conditionId);
@@ -381,7 +391,7 @@ export function viewFromState(doc, name, state, id) {
   const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'view';
   return {
     id: id || `view-${slug}-${Math.random().toString(36).slice(2, 8)}`, kind: 'view', name: String(name).trim().slice(0, 60),
-    typeIds: [...state.typeIds], tagIds: [...state.tagIds], disruptions: !!state.disruptions,
+    typeIds: [...state.typeIds], tagIds: [...state.tagIds], depIds: [...(state.depIds || [])], docIds: [...(state.docIds || [])], disruptions: !!state.disruptions,
     conditionId: state.conditionId || '', range: state.range || 'all', sortOrder: savedViews(doc).length,
   };
 }
@@ -391,18 +401,19 @@ export function stateFromView(doc, view) {
   const condOk = (doc.conditions || []).some(c => c.id === view.conditionId);
   return {
     typeIds: new Set((view.typeIds || []).filter(id => typeOk.has(id))), tagIds: new Set((view.tagIds || []).filter(id => tagOk.has(id))),
+    depIds: new Set((view.depIds || []).filter(id => DEPENDENCY.some(d => d.id && d.id === id))), docIds: new Set((view.docIds || []).filter(id => DOC_STATES.some(d => d.id && d.id === id))),
     disruptions: !!view.disruptions, conditionId: condOk ? view.conditionId : '', range: ['all', 'upcoming', 'past'].includes(view.range) ? view.range : 'all',
   };
 }
 /** True when the Timeline currently shows exactly this view. */
 export function viewIsActive(doc, view, state) {
   const v = stateFromView(doc, view), eq = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
-  return eq(v.typeIds, state.typeIds) && eq(v.tagIds, state.tagIds) && v.disruptions === !!state.disruptions && v.conditionId === (state.conditionId || '') && v.range === (state.range || 'all');
+  return eq(v.typeIds, state.typeIds) && eq(v.tagIds, state.tagIds) && eq(v.depIds, state.depIds || new Set()) && eq(v.docIds, state.docIds || new Set()) && v.disruptions === !!state.disruptions && v.conditionId === (state.conditionId || '') && v.range === (state.range || 'all');
 }
 
 /** No saved view, preset, or filter on the Timeline (t45u): what the "All entries" chip restores. */
-export const defaultTimelineState = () => ({ conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), query: '', disruptions: false, disEdit: false });
-export const timelineIsDefault = t => !t.typeIds.size && !t.tagIds.size && !t.disruptions && !t.conditionId && (t.range || 'all') === 'all' && !String(t.query || '').trim();
+export const defaultTimelineState = () => ({ conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '', disruptions: false, disEdit: false });
+export const timelineIsDefault = t => !t.typeIds.size && !t.tagIds.size && !t.depIds?.size && !t.docIds?.size && !t.disruptions && !t.conditionId && (t.range || 'all') === 'all' && !String(t.query || '').trim();
 
 // ---- Condition short name + description (t30u) ------------------------------------------
 export const conditionDescription = c => String(c?.description || '').trim();

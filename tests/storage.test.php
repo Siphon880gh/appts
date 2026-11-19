@@ -250,6 +250,11 @@ ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 
 foreach (['ok', 'need-scan', ''] as $st) ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => $st]]])['entries'][0]['docState'] === $st, "document state '$st' accepted");
 throws(function () use ($ds) { apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => 'faxed']]]); }, 'unknown document state rejected');
 ok(($fx['entries'][0]['docState'] ?? null) === '', 'entries without a document state store an empty one');
+// Saved views keep status filters (t82u), known states only.
+$vw = apply_ops(new_doc(), [['op' => 'put', 'kind' => 'filter', 'value' => ['id' => 'view-x-1', 'kind' => 'view', 'name' => 'Scans', 'depIds' => ['pending', 'nope', 'pending', ''], 'docIds' => ['need-scan', 5]]]]);
+$vv = array_values(array_filter($vw['filters'], function ($f) { return $f['id'] === 'view-x-1'; }))[0];
+ok($vv['depIds'] === ['pending'] && $vv['docIds'] === ['need-scan'], 'saved view status filters sanitized');
+ok(($vv = clean_filter(['id' => 'view-y-1', 'kind' => 'view', 'name' => 'Old'])) && $vv['depIds'] === [] && $vv['docIds'] === [], 'older views get empty status filters');
 $ct = clean_type(['id' => 'ct', 'name' => 'Labs', 'fields' => [['id' => 'res', 'label' => 'Result', 'kind' => 'select', 'options' => ['Low', 'High'], 'allowCustom' => true], ['id' => 'n', 'label' => 'Note', 'kind' => 'text', 'allowCustom' => true]]], null);
 ok($ct['fields'][0]['allowCustom'] === true && !array_key_exists('allowCustom', $ct['fields'][1]), 'allowCustom kept on selects only');
 

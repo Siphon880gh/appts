@@ -4,7 +4,7 @@ import { typeBadge } from './icons.js';
 import { store } from './store.js';
 import { imageURL } from './images.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
-import { spanHTML, depHTML, docStateHTML } from './dateStatus.js';
+import { spanHTML, depHTML, docStateHTML, depIcon, docIcon } from './dateStatus.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -295,6 +295,11 @@ export function entryRow(entry) {
 }
 export function typeChip(type, count, pressed, action) {
   return `<button type="button" class="chip" data-action="${action}" data-id="${esc(type.id)}" aria-pressed="${pressed}">${typeBadge(type, 'sm')}${esc(type.name)}<span class="count">${count}</span></button>`;
+}
+/** Filter chip for a date status or document state (t82u), with the tile's own icon and color. */
+export function statusChip(slot, state, count, pressed, action) {
+  const cls = slot === 'doc' ? 'docst' : 'dep', icon = slot === 'doc' ? docIcon(state.id) : depIcon(state.id);
+  return `<button type="button" class="chip status-chip${count ? '' : ' zero'}" data-action="${action}" data-id="${esc(state.id)}" aria-pressed="${pressed}" title="${esc(state.help)}"><span class="st ${cls} ${cls}-${esc(state.id)}" aria-hidden="true"><span class="st-btn">${icon}</span></span>${esc(state.label)}<span class="count">${count}</span></button>`;
 }
 export function tagFilterChip(tag, count, pressed, action) {
   return `<button type="button" class="chip text-only" data-action="${action}" data-id="${esc(tag.id)}" aria-pressed="${pressed}"><span class="tag" style="--tag-color:${esc(tag.color)}"><i aria-hidden="true"></i>${esc(S.tagDisplayLabel(store.doc, tag))}</span><span class="count">${count}</span></button>`;
