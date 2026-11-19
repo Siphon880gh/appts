@@ -282,7 +282,8 @@ try:
         ok(pg.locator('dialog.editor-expanded[open]').count() == 0 and open_count() == 1, 'expanded note editor: an outside click returns to the form (draft kept)')
         mode['confirm'] = True; click_outside(); ok(open_count() == 0, 'then the form closes on an outside click too')
         # description popover
-        go(pg, '#/c/cond-knee'); pg.locator('.condition-head h1 .cond-name').hover(); pg.wait_for_selector('#desc-pop:not([hidden])')
+        go(pg, '#/c/cond-knee'); pg.evaluate('scrollTo(0, 0)'); pg.wait_for_timeout(150)  # hovering must not be what scrolls (scrolling closes the popover)
+        pg.locator('.condition-head h1 .cond-name').hover(); pg.wait_for_selector('#desc-pop:not([hidden])')
         pg.mouse.click(12, 600); pg.wait_for_timeout(150)
         ok(pg.locator('#desc-pop:not([hidden])').count() == 0, 'description popover: an outside click closes it')
         ok(len(seen) == len(modals), f'all {len(modals)} modals checked: {", ".join(seen)}')
