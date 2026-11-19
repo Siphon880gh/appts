@@ -607,3 +607,28 @@ html.cs-open body{padding-bottom:44vh}
 .tile-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .tile-tags .tag{font-size:10.5px;font-weight:650;padding:1px 7px;background:transparent;border-color:#d6e2ec;color:#3d4a5a}
 .tile-tips{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+/* ---- Tile rows (t85u: arrange → quieter → polish). Hierarchy: date block + title lead; one calm control cluster;
+   quiet metadata; details, tags and tips each on their own line. 4px spacing scale; nothing resizes on hover. ---- */
+.event:not(.compact),.entry-row{align-items:start;padding:12px 8px}
+.event:not(.compact)>.date-block{padding-top:2px}
+.event:not(.compact)>.type-icon,.entry-row>.type-icon{margin-top:2px}
+.event:not(.compact)>:last-child,.entry-row>:last-child{padding-top:2px}
+.tile-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.tile-head strong{display:inline;line-height:1.3}
+.tile-head .item-icons{margin-left:0}
+.event-main .meta,.entry-main .meta{gap:4px 12px;margin-top:4px;color:#56606e;line-height:1.35}
+.st-group{display:inline-flex;align-items:center;gap:8px;padding-right:12px;border-right:1px solid var(--line);order:-1}
+.st-group .st+.st{margin-left:0}
+.event-field{font-weight:700;color:#3d5573;letter-spacing:.7px}
+.meta-cond,.meta-date{color:#56606e}
+.tile-details{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:4px;font-size:12px;line-height:1.4;color:#6b7480;overflow-wrap:anywhere}
+.tile-details>span+span::before{content:'·';margin:0 6px;color:#9aa3ad}
+.tile-tags{margin-top:8px}
+.tile-tips{margin-top:4px}
+.tile-tips .entry-tip{font-size:11.5px;color:#5f6874}
+/* Progressive disclosure: the (i) explainers stay reachable but recede until the tile is hovered or focused. */
+.st-info{opacity:.45}
+@media (hover:none){.st-info{opacity:.8}}
+/* Touch: a larger tap area for the status icons without changing their drawn size or the layout (kept clear of the title and the (i)). */
+@media (pointer:coarse){.st-btn{position:relative}.st-btn::after{content:'';position:absolute;inset:-6px -5px}.st-info{position:relative;z-index:1}}
+@media print{.tile-details{display:block;-webkit-line-clamp:unset;overflow:visible}.st-group{border:0;padding-right:0}}

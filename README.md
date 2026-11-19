@@ -145,7 +145,7 @@ Every tile on the Timeline, Upcoming, Next up, and condition pages has a small s
 | hourglass purple | Pending | Waiting on results or an authorization. |
 | ⊘ red | Blocked | Can't go ahead until something it depends on clears. |
 
-With no status, both icons stay visible on every tile as dark dashed outlines. A set status always shows its label next to the icon, so hovering a tile never changes its size or moves anything. The small **(i)** beside each icon explains every status. Tags and tips sit on their own lines under the tile's details. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
+With no status, both icons stay visible on every tile as dark dashed outlines. A set status always shows its label next to the icon, so hovering a tile never changes its size or moves anything. The small **(i)** beside each icon explains every status. Each tile reads top to bottom: the title (with its attachment and highlight icons), then the two status icons as one small group followed by the type and condition, then the details in a muted line (two lines at most; the full text is in the entry), then tags, then tips. The (i) buttons stay faint until you hover or focus the tile, and they're always there for touch and the keyboard. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
 
 ## Timeline and Upcoming
 
