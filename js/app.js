@@ -107,7 +107,7 @@ function renderCondition(id) {
   const sections = S.sortTypes(doc.types).map(t => {
     const list = shown.filter(e => e.typeId === t.id);
     if (!list.length) return '';
-    list.sort((a, b) => (S.primaryDate(t, b) || '').localeCompare(S.primaryDate(t, a) || '') || a.title.localeCompare(b.title));
+    list.sort((a, b) => (S.displayDate(t, b) || '').localeCompare(S.displayDate(t, a) || '') || a.title.localeCompare(b.title));
     return `<section class="type-section" id="sec-${esc(t.id)}"><div class="section-heading"><h2>${typeBadge(t)} ${esc(t.name)} <small>${list.length}</small></h2>${t.archived ? '<span class="badge archived">Archived type</span>' : `<button type="button" data-action="add-entry" data-id="${esc(t.id)}">+ Add ${esc(t.singular.toLowerCase())}</button>`}</div><ul class="entry-list">${list.map(entryRow).join('')}</ul></section>`;
   }).join('');
   const unused = S.activeTypes(doc).filter(t => !all.some(e => e.typeId === t.id));
@@ -118,6 +118,7 @@ function renderCondition(id) {
     <div class="actions"><label class="skip" for="add-type">Add entry of type</label><select id="add-type" style="width:auto;margin:0"><option value="">+ Add entry…</option>${S.activeTypes(doc).map(t => `<option value="${esc(t.id)}">${esc(t.singular)}</option>`).join('')}</select><button type="button" class="memo-btn" data-action="open-memo" data-id="${esc(c.id)}" title="Notes to yourself: documents to add, to-dos">Memo${String(c.memo || '').trim() ? '<span class="memo-dot" aria-label=" (has notes)"></span>' : ''}</button>${S.highlightsFor(doc, c.id).length ? '' : `<button type="button" data-action="add-highlight" data-id="${esc(c.id)}" title="Add a clinical significance highlight">+ Highlight</button>`}<button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit condition</button><a class="button" href="#/timeline" data-action="timeline-for" data-id="${esc(c.id)}">Timeline</a></div></div>
     <div class="workspace"><div>
       ${S.conditionDescription(c) ? `<section class="cond-desc-block" aria-label="Condition description"><p class="eyebrow">About this condition</p><p class="cond-desc-text">${esc(S.conditionDescription(c))}</p></section>` : ''}
+      ${needsInputHTML(doc, c)}
       ${highlightsHTML(doc, c)}
       <div class="filters" aria-label="Filter this condition"><div class="row">${searchBox('cond-search', f.query, 'Search this condition', 'Search this condition…')}<span class="filter-summary">${filtered ? `Showing ${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}</span>${filtered ? '<button type="button" class="link" data-action="clear-cond-filters">Clear filters</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>
       ${presentTypes.length > 1 ? `<div class="row chips"><span class="chip-label">Types</span>${presentTypes.map(t => typeChip(t, all.filter(e => e.typeId === t.id).length, f.typeIds.has(t.id), 'cond-type')).join('')}</div>` : ''}
@@ -335,6 +336,28 @@ async function action(name, id, el) {
     }
   }
 }
+// ---- Need your input (t77u): missing details the app asks for, answered in place ---------------------
+function needsInputHTML(doc, c) {
+  const items = S.needsInput(doc, { conditionId: c.id });
+  if (!items.length) return '';
+  return `<section class="needs-input" aria-labelledby="ni-h"><h2 id="ni-h">Need your input <small>${items.length}</small></h2>
+    <p class="muted">These records are missing a date the app will not guess. Enter it from the letter or the portal.</p>
+    <ul>${items.map(i => `<li><form class="ni-item" data-needs-input="${esc(i.key)}" data-entry="${esc(i.entryId)}" data-field="${esc(i.fieldId)}">
+      <div class="ni-what"><a href="#/entry/${esc(i.entryId)}" data-action="open-entry" data-id="${esc(i.entryId)}">${esc(i.title)}</a><span class="meta"><span>${esc(i.why)}</span>${i.hint ? `<span>${esc(i.hint)}</span>` : ''}</span></div>
+      <label class="ni-field"><span>${esc(i.label)}</span><input type="date" name="value" required aria-label="${esc(`${i.label} for ${i.title}`)}"></label>
+      <button type="submit" class="primary">Save</button></form></li>`).join('')}</ul></section>`;
+}
+document.addEventListener('submit', e => {
+  const form = e.target.closest?.('form[data-needs-input]'); if (!form) return;
+  e.preventDefault();
+  const v = form.elements.value.value, entry = S.entryById(store.doc, form.dataset.entry), field = form.dataset.field;
+  if (!S.DATE_RE.test(v) || !entry) { form.elements.value.focus(); return; }
+  const type = S.typeById(store.doc, entry.typeId), label = type?.fields.find(f => f.id === field)?.label || 'Date';
+  form.querySelector('button').disabled = true;
+  save([put('entry', { ...entry, values: { ...entry.values, [field]: v } })], `${label} saved for ${entry.title}.`)
+    .then(() => document.querySelector('.needs-input input')?.focus({ preventScroll: true }) || document.querySelector('#app h1')?.focus?.())
+    .catch(err => { form.querySelector('button').disabled = false; handleError(err); });
+});
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.mention[data-action]')) { e.preventDefault(); e.target.click(); } });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-action]');

@@ -7,6 +7,7 @@ import { richEditor, bindEditor, editorValue, noteHTML } from './richText.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
 import { uploadFile, documentFiles, fileURL, imageURL, DOCUMENT_ACCEPT } from './images.js';
 import { store, save, put, remove, notice } from './store.js';
+import { depIcon } from './dateStatus.js';
 import { esc, condOptionAttrs, openDialog, closeDialog, dialogHead, tagChip, tagsFor, conditionName, plural, relLabel, eventTime, hhPanel } from './ui.js';
 
 // ---- tag picker: chips + type-ahead; Enter or "+ Create" makes a tag on the fly ----------
@@ -204,7 +205,7 @@ export function openEntryDetail(id) {
     if (v === undefined || v === '' || v === null) return '';
     const shown = f.kind === 'link' && S.entryById(doc, v) ? `<button type="button" class="link" data-action="open-entry" data-id="${esc(v)}">${esc(S.displayValue(doc, f, v))}</button>` : esc(S.displayValue(doc, f, v));
     return `<dt>${esc(f.label)}</dt><dd>${f.kind === 'date' && relLabel(v) ? relLabel(v, { time: f.id === type.primaryDateField ? eventTime(entry, { primary: true }) : '' }) : shown}</dd>`;
-  }).join('');
+  }).join('') + (entry.dependency ? (d => `<dt>Date status</dt><dd class="detail-dep"><span class="dep dep-${esc(d.id)} show"><span class="dep-btn" aria-hidden="true">${depIcon(d.id)}</span><span class="dep-label">${esc(d.label)}</span></span> <small class="muted">${esc(d.help)}</small></dd>`)(S.dependencyOf(entry)) : '');
   const retired = S.retiredValues(type, entry), backs = S.backlinks(doc, entry.id);
   const html = `${dialogHead(entry.title, `${type.singular} · ${conditionName(entry.conditionId)}`, typeBadge(type, 'lg'))}<div class="dialog-body">
     ${String(entry.highlight || '').trim() ? `<div class="key-hl" role="note"><span class="hl-star" aria-hidden="true">★</span><div><b>Key highlight</b><p>${esc(entry.highlight)}</p></div></div>` : ''}

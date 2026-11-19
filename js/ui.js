@@ -4,6 +4,7 @@ import { typeBadge } from './icons.js';
 import { store } from './store.js';
 import { imageURL } from './images.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
+import { spanHTML, depHTML } from './dateStatus.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -184,7 +185,8 @@ document.addEventListener('mouseover', e => {
   if (row === qpFor || row === qpMuted) return;
   clearTimeout(qpTimer); qpTimer = setTimeout(() => showQuickPreview(row), 220);
 });
-document.addEventListener('mouseout', e => { if (!quickPreviewOn()) return; const row = qpRow(e.target); if (row && !row.contains(e.relatedTarget)) { if (row === qpMuted) qpMuted = null; clearTimeout(qpTimer); if (qpFor) scheduleHide(); } });
+// Touch: the compatibility mouseout a tap can fire must not close the preview it just opened (taps elsewhere do).
+document.addEventListener('mouseout', e => { if (!quickPreviewOn() || lastPointer === 'touch') return; const row = qpRow(e.target); if (row && !row.contains(e.relatedTarget)) { if (row === qpMuted) qpMuted = null; clearTimeout(qpTimer); if (qpFor) scheduleHide(); } });
 document.addEventListener('focusin', e => { if (!quickPreviewOn()) return; const row = qpRow(e.target); if (row && row.matches(':focus-visible')) showQuickPreview(row); else if (!qpEl?.contains(e.target)) hideQuickPreview(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && qpEl && !qpEl.hidden) hideQuickPreview(); });
 window.addEventListener('scroll', () => { if (qpFor) hideQuickPreview(); }, { passive: true });
@@ -267,17 +269,22 @@ window.addEventListener('scroll', () => { if (agFor) hideGallery(); }, { passive
 
 export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   const doc = store.doc, type = S.typeById(doc, ev.typeId), entry = S.entryById(doc, ev.entryId);
-  const ic = entryIcons(entry), label = `${ev.label}: ${ev.title}, ${S.formatDate(ev.date)}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
-  if (compact) return `<li><button type="button" class="event compact" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}<span class="event-main"><strong>${typeBadge(type, 'sm')} ${esc(ev.title)}</strong>${ic.html}<span class="meta"><span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span></span></span>${relLabel(ev.date, { time: eventTime(entry, ev) })}</button></li>`;
-  return `<li><button type="button" class="event" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main"><strong>${esc(ev.title)}</strong>${ic.html}<span class="meta"><span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${showCondition ? `<span>${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).slice(0, 2).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}</span></span>${relLabel(ev.date, { time: eventTime(entry, ev) })}</button></li>`;
+  // An authorization period sits at its start date as "–Nov 4"; the hyphen expands the range (t76u).
+  const span = ev.span && entry ? S.spanFor(type, entry) : null;
+  const right = span ? spanHTML(doc, entry, span) : relLabel(ev.date, { time: eventTime(entry, ev) });
+  const dep = entry?.dependency ? `; date status ${S.dependencyOf(entry).label}` : '';
+  const ic = entryIcons(entry), label = `${span ? 'Authorization period' : ev.label}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${dep}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
+  if (compact) return `<li><button type="button" class="event compact" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}<span class="event-main"><strong>${typeBadge(type, 'sm')} ${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span></span></span>${right}</button></li>`;
+  return `<li><button type="button" class="event" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main"><strong>${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${showCondition ? `<span>${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).slice(0, 2).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}</span></span>${right}</button></li>`;
 }
 export function entryRow(entry) {
   const doc = store.doc, type = S.typeById(doc, entry.typeId), date = S.primaryDate(type, entry);
   const ic = entryIcons(entry);
   // The soonest future date (e.g. "Valid until", "Deadline") says more than a past primary date.
-  const nextEv = S.entryEvents(doc, entry).filter(e => e.date >= S.today()).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const rel = nextEv ? `<span class="rel-wrap">${nextEv.primary ? '' : `<small>${esc(nextEv.label)}</small>`}${relLabel(nextEv.date, { time: eventTime(entry, nextEv) })}</span>` : date ? relLabel(date, { time: eventTime(entry, { primary: true }) }) : '';
-  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main"><strong>${esc(entry.title)}</strong>${ic.html}<span class="meta">${date && nextEv && !nextEv.primary ? `<span>${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}</span></span>${rel}</button></li>`;
+  const nextEv = S.entryEvents(doc, entry, { spans: false }).filter(e => e.date >= S.today()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const span = S.spanFor(type, entry);
+  const rel = span ? spanHTML(doc, entry, span) : nextEv ? `<span class="rel-wrap">${nextEv.primary ? '' : `<small>${esc(nextEv.label)}</small>`}${relLabel(nextEv.date, { time: eventTime(entry, nextEv) })}</span>` : date ? relLabel(date, { time: eventTime(entry, { primary: true }) }) : '';
+  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main"><strong>${esc(entry.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}${!span && date && nextEv && !nextEv.primary ? `<span>${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}</span></span>${rel}</button></li>`;
 }
 export function typeChip(type, count, pressed, action) {
   return `<button type="button" class="chip" data-action="${action}" data-id="${esc(type.id)}" aria-pressed="${pressed}">${typeBadge(type, 'sm')}${esc(type.name)}<span class="count">${count}</span></button>`;
