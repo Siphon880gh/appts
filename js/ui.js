@@ -1,7 +1,7 @@
 // Shared rendering helpers. All user text goes through esc().
 import * as S from './schema.js';
 import { typeBadge } from './icons.js';
-import { store } from './store.js';
+import { store, notice } from './store.js';
 import { imageURL } from './images.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
 import { spanHTML, depHTML, docStateHTML, depIcon, docIcon } from './dateStatus.js';
@@ -129,13 +129,23 @@ export const entryIcons = entry => itemIcons({ highlight: entry?.highlight, atta
 // note's spacing and line breaks. When off there is no hover popover at all.
 const QP_KEY = 'appts.quickPreview';
 export const quickPreviewOn = () => { try { return localStorage.getItem(QP_KEY) === '1'; } catch { return false; } };
-export function setQuickPreview(on) {
+export function setQuickPreview(on, { announce = false } = {}) {
   try { localStorage.setItem(QP_KEY, on ? '1' : '0'); } catch { /* private mode: session only */ }
   document.documentElement.classList.toggle('qp-on', !!on);
-  document.querySelectorAll('[data-action=toggle-quick-preview]').forEach(b => b.setAttribute('aria-pressed', String(!!on)));
+  document.querySelectorAll('[data-action=toggle-quick-preview]').forEach(b => { b.setAttribute('aria-pressed', String(!!on)); const st = b.querySelector('.qp-state'); if (st) st.textContent = on ? 'On' : 'Off'; });
   if (!on) hideQuickPreview();
+  if (announce) notice(on ? 'Quick preview on: hover or tap an entry to see its notes. Press P to turn it off.' : 'Quick preview off. Press P to turn it on.');
 }
-export const quickPreviewToggle = () => `<button type="button" class="qp-toggle" data-action="toggle-quick-preview" aria-pressed="${quickPreviewOn()}" title="When on, hover an entry to preview its notes and key highlight"><span class="qp-switch" aria-hidden="true"></span>Quick preview</button>`;
+const EYE = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
+/** The mode switch (t90u): says what it is, shows On/Off in words, and its P shortcut. */
+export const quickPreviewToggle = () => { const on = quickPreviewOn(); return `<button type="button" class="qp-toggle" data-action="toggle-quick-preview" aria-pressed="${on}" aria-keyshortcuts="P" title="Quick preview: hover (or tap) an entry to see its notes and key highlight. Shortcut: P"><span class="qp-switch" aria-hidden="true"></span><span class="qp-name">Quick preview</span><span class="qp-state">${on ? 'On' : 'Off'}</span><kbd class="qp-kbd" aria-hidden="true">P</kbd></button>`; };
+// P toggles Quick preview anywhere (not while typing, in a dialog, or with a modifier key).
+document.addEventListener('keydown', e => {
+  if (e.key !== 'p' && e.key !== 'P') return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+  const t = e.target; if (t?.closest?.('input,textarea,select,[contenteditable=""],[contenteditable=true],dialog[open]') || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); setQuickPreview(!quickPreviewOn(), { announce: true });
+});
 document.documentElement.classList.toggle('qp-on', quickPreviewOn());
 // Sticky Quick preview (t89u): once the page's own toggle scrolls out of view, a copy floats at the top right so it
 // stays reachable on long pages. Both buttons share data-action, so setQuickPreview keeps them in sync.
@@ -164,37 +174,93 @@ export function noteText(notes) {
   body.querySelectorAll('p,div,h1,h2,h3,h4,blockquote,pre,ul,ol,table').forEach(el => el.append('\n\n'));
   return body.textContent.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-let qpEl = null, qpFor = null, qpTimer = 0, qpHideTimer = 0, qpMuted = null; // qpMuted: tile clicked while previewing; no re-show until the pointer leaves it (t66u)
+// ---- Quick preview popover (t49u … t90u) ----
+// Two ways to see one: with the mode on, hovering (or keyboard-focusing) a tile shows a transient preview that never
+// blocks a click (any press dismisses it at once and the click carries on). The 👁 button on any tile with notes
+// or a key highlight opens the same preview kept open (pinned), mode on or off: it scrolls, steps through entries
+// (‹ › or ←/→), opens the entry, and closes with × or Esc. On touch screens the preview is a bottom sheet.
+let qpEl = null, qpFor = null, qpTimer = 0, qpHideTimer = 0, qpMuted = null, qpPinned = false, qpReturn = null; // qpMuted: tile clicked while previewing; no re-show until the pointer leaves it (t66u)
+const touchUI = () => matchMedia('(hover:none)').matches;
+const hasPreview = entry => !!(String(entry?.highlight || '').trim() || noteText(entry?.notes));
+/** 👁 per-tile preview button (t90u): only on tiles with something to preview; always there, quiet until hover/focus. */
+export const peekHTML = entry => entry && hasPreview(entry) ? `<span class="qp-peek" role="button" tabindex="0" data-qp-peek aria-label="Preview notes for ${esc(entry.title)}" title="Preview notes (stays open)">${EYE}</span>` : '';
 function qpPanel() {
   if (qpEl) return qpEl;
   qpEl = document.createElement('div');
-  qpEl.id = 'quick-preview'; qpEl.className = 'qp-pop'; qpEl.setAttribute('role', 'tooltip'); qpEl.hidden = true;
+  qpEl.id = 'quick-preview'; qpEl.className = 'qp-pop'; qpEl.hidden = true;
   qpEl.addEventListener('mouseenter', () => clearTimeout(qpHideTimer));
-  qpEl.addEventListener('mouseleave', () => scheduleHide());
+  qpEl.addEventListener('mouseleave', () => { if (!qpPinned) scheduleHide(); });
+  qpEl.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (e.target.closest('.qp-body')) return; e.preventDefault(); stepPreview(e.key === 'ArrowRight' ? 1 : -1); }
+  });
   document.body.append(qpEl);
   return qpEl;
 }
-export function hideQuickPreview() { clearTimeout(qpTimer); if (qpEl) qpEl.hidden = true; qpFor = null; }
+export function hideQuickPreview() {
+  clearTimeout(qpTimer); const refocus = qpPinned && qpReturn && qpEl?.contains(document.activeElement);
+  if (qpEl) { qpEl.hidden = true; qpEl.classList.remove('pinned', 'sheet', 'side'); }
+  qpFor = null; qpPinned = false;
+  if (refocus && qpReturn.isConnected) qpReturn.focus({ preventScroll: true });
+  qpReturn = null;
+}
 const scheduleHide = () => { clearTimeout(qpHideTimer); qpHideTimer = setTimeout(hideQuickPreview, 180); };
-function showQuickPreview(row) {
+const previewRows = () => [...document.querySelectorAll('#app .event[data-id], #app .entry-row[data-id]')].filter(r => hasPreview(S.entryById(store.doc, r.dataset.id)));
+function stepPreview(dir) {
+  const rows = previewRows(), i = rows.indexOf(qpFor); if (i < 0 || !rows.length) return;
+  const next = rows[(i + dir + rows.length) % rows.length];
+  next.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  showQuickPreview(next, { pinned: true, keepFocus: true });
+}
+function placePreview(el, row, sheet) {
+  if (sheet) { // keep the tapped tile in view above the sheet
+    el.style.left = el.style.top = el.style.width = '';
+    const r = row.getBoundingClientRect(), sheetTop = window.innerHeight - el.offsetHeight;
+    if (r.bottom > sheetTop - 8) window.scrollBy({ top: Math.min(r.bottom - sheetTop + 12, Math.max(0, r.top - 12)), behavior: 'auto' });
+    return;
+  }
+  const r = row.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  // Wide layouts: beside the tile, over its right-hand side, so the tile's title and details and the tiles above and
+  // below stay readable. Narrower: under the tile (or above when there is more room there), never over the tile.
+  const side = r.width >= 1100;
+  el.classList.toggle('side', side);
+  const w = side ? Math.min(560, Math.max(500, Math.round(r.width * 0.44))) : Math.min(600, vw - 24);
+  el.style.width = `${w}px`;
+  const h = el.offsetHeight;
+  let left, top;
+  if (side) { left = r.right - w - 8; top = Math.max(12, Math.min(r.top, vh - h - 12)); }
+  else {
+    left = Math.max(12, Math.min(r.left + 24, vw - w - 12));
+    const below = vh - r.bottom, above = r.top;
+    top = below >= h + 12 || below >= above ? r.bottom + 6 : Math.max(12, r.top - h - 6);
+  }
+  el.style.left = `${left + window.scrollX}px`; el.style.top = `${top + window.scrollY}px`;
+}
+function showQuickPreview(row, { pinned = false, keepFocus = false } = {}) {
   const entry = S.entryById(store.doc, row.dataset.id); if (!entry) return;
   const hl = String(entry.highlight || '').trim(), notes = noteText(entry.notes), files = attachmentInfo(entry.attachments);
+  const sheet = touchUI(); pinned = pinned || sheet;
+  const rows = pinned ? previewRows() : [], i = rows.indexOf(row);
   const el = qpPanel();
-  el.innerHTML = `<p class="qp-title"></p>${hl ? '<div class="qp-hl"><b>★ Key highlight</b><div class="qp-text"></div></div>' : ''}${notes ? '<div class="qp-notes"><b>Notes</b><div class="qp-text"></div></div>' : ''}${!hl && !notes ? '<p class="qp-empty">No notes or key highlight on this entry.</p>' : ''}${files.total ? `<p class="qp-files">📎 ${esc(files.hint)}</p>` : ''}<p class="qp-open-row"><button type="button" class="qp-open" data-qp-open>Open entry ›</button></p>`;
+  el.innerHTML = `<div class="qp-head"><p class="qp-title"></p>${pinned ? `<span class="qp-nav">${rows.length > 1 && i >= 0 ? `<button type="button" class="qp-btn" data-qp-prev aria-label="Previous entry with notes">‹</button><span class="qp-pos">${i + 1} of ${rows.length}</span><button type="button" class="qp-btn" data-qp-next aria-label="Next entry with notes">›</button>` : ''}<button type="button" class="qp-btn qp-close" data-qp-close aria-label="Close preview">×</button></span>` : ''}</div>`
+    + `<div class="qp-body" tabindex="${pinned ? 0 : -1}">${hl ? '<div class="qp-hl"><b>★ Key highlight</b><div class="qp-text"></div></div>' : ''}${notes ? '<div class="qp-notes"><b>Notes</b><div class="qp-text"></div></div>' : ''}${!hl && !notes ? '<p class="qp-empty">No notes or key highlight on this entry.</p>' : ''}${files.total ? `<p class="qp-files">📎 ${esc(files.hint)}</p>` : ''}</div>`
+    + `<p class="qp-open-row">${pinned ? '' : '<span class="qp-hint">Click the entry to open it · 👁 keeps a preview open · P turns previews off</span>'}<button type="button" class="qp-open" data-qp-open>Open entry ›</button></p>`;
   el.querySelector('.qp-title').textContent = entry.title;
   if (hl) el.querySelector('.qp-hl .qp-text').textContent = hl;
   if (notes) el.querySelector('.qp-notes .qp-text').textContent = notes;
-  el.hidden = false; qpFor = row;
-  const r = row.getBoundingClientRect(), w = Math.min(620, window.innerWidth - 24);
-  el.style.width = `${w}px`;
-  const left = Math.max(12, Math.min(r.left + 24, window.innerWidth - w - 12));
-  const h = el.offsetHeight, below = window.innerHeight - r.bottom;
-  const top = below >= h + 12 || below >= r.top ? r.bottom + 6 : Math.max(12, r.top - h - 6);
-  el.style.left = `${left + window.scrollX}px`; el.style.top = `${top + window.scrollY}px`;
+  el.setAttribute('role', pinned ? 'dialog' : 'tooltip'); el.setAttribute('aria-label', `Preview: ${entry.title}`);
+  el.classList.toggle('pinned', pinned); el.classList.toggle('sheet', sheet);
+  el.classList.remove('qp-in'); void el.offsetWidth; el.classList.add('qp-in');
+  el.hidden = false; qpFor = row; qpPinned = pinned;
+  row.closest('#app')?.querySelectorAll('.qp-current').forEach(x => x.classList.remove('qp-current')); if (pinned) row.classList.add('qp-current');
+  placePreview(el, row, sheet);
+  const body = el.querySelector('.qp-body'); el.classList.toggle('clipped', !pinned && body.scrollHeight > body.clientHeight + 2);
+  if (pinned && !keepFocus && !sheet) el.querySelector('[data-qp-next], [data-qp-close]')?.focus({ preventScroll: true });
+  else if (pinned && keepFocus) (el.querySelector(keepFocus === true ? '[data-qp-next]' : keepFocus) || el.querySelector('[data-qp-close]'))?.focus({ preventScroll: true });
 }
+const clearCurrent = () => document.querySelectorAll('.qp-current').forEach(x => x.classList.remove('qp-current'));
 const qpRow = t => t?.closest?.('.event[data-id], .entry-row[data-id]');
 document.addEventListener('mouseover', e => {
-  if (!quickPreviewOn()) return;
+  if (!quickPreviewOn() || qpPinned) return;
   const row = qpRow(e.target); if (!row) return;
   if (e.target.closest('[data-gallery]')) { clearTimeout(qpTimer); if (qpFor) hideQuickPreview(); return; } // 📎 gallery wins (t53u)
   clearTimeout(qpHideTimer);
@@ -202,19 +268,24 @@ document.addEventListener('mouseover', e => {
   clearTimeout(qpTimer); qpTimer = setTimeout(() => showQuickPreview(row), 220);
 });
 // Touch: the compatibility mouseout a tap can fire must not close the preview it just opened (taps elsewhere do).
-document.addEventListener('mouseout', e => { if (!quickPreviewOn() || lastPointer === 'touch') return; const row = qpRow(e.target); if (row && !row.contains(e.relatedTarget)) { if (row === qpMuted) qpMuted = null; clearTimeout(qpTimer); if (qpFor) scheduleHide(); } });
-document.addEventListener('focusin', e => { if (!quickPreviewOn()) return; const row = qpRow(e.target); if (row && row.matches(':focus-visible')) showQuickPreview(row); else if (!qpEl?.contains(e.target)) hideQuickPreview(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && qpEl && !qpEl.hidden) hideQuickPreview(); });
-window.addEventListener('scroll', () => { if (qpFor) hideQuickPreview(); }, { passive: true });
+document.addEventListener('mouseout', e => { if (!quickPreviewOn() || lastPointer === 'touch' || qpPinned) return; const row = qpRow(e.target); if (row && !row.contains(e.relatedTarget)) { if (row === qpMuted) qpMuted = null; clearTimeout(qpTimer); if (qpFor) scheduleHide(); } });
+document.addEventListener('focusin', e => { if (qpPinned) { if (!qpEl?.contains(e.target) && !e.target.closest?.('[data-qp-peek]') && e.target.matches?.(':focus-visible')) { clearCurrent(); hideQuickPreview(); } return; } if (!quickPreviewOn()) return; const row = qpRow(e.target); if (row && row.matches(':focus-visible')) showQuickPreview(row); else if (!qpEl?.contains(e.target)) hideQuickPreview(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && qpEl && !qpEl.hidden) { clearCurrent(); hideQuickPreview(); } });
+document.addEventListener('keydown', e => { // 👁 by keyboard: Enter or Space opens the kept-open preview without opening the entry
+  const peek = e.target.closest?.('[data-qp-peek]'); if (!peek || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault(); e.stopPropagation(); const row = qpRow(peek); qpReturn = peek; showQuickPreview(row, { pinned: true });
+}, true);
+window.addEventListener('scroll', () => { if (qpFor && !qpPinned) hideQuickPreview(); }, { passive: true });
 // Touch / iPad: with Quick preview on, the first tap on a tile shows its preview; tapping the same
 // tile again (or "Open entry" in the preview) opens it; a tap anywhere else dismisses the preview.
 let lastPointer = 'mouse', qpBypass = false;
 document.addEventListener('pointerdown', e => {
   lastPointer = e.pointerType || 'mouse';
+  if (qpEl && qpEl.contains(e.target)) return; // pressing inside a kept-open preview keeps it
   // Mouse/pen (t66u): any press dismisses the preview at once, with no fade, and the click carries on
   // to whatever is underneath (the popover itself lets clicks through on hover screens), so a click on
   // the tile opens the entry. That tile stays quiet until the pointer leaves it and comes back.
-  if (lastPointer !== 'touch' && quickPreviewOn()) { const row = qpRow(e.target); qpMuted = row || qpFor || null; clearTimeout(qpTimer); clearTimeout(qpHideTimer); if (qpFor) hideQuickPreview(); }
+  if (lastPointer !== 'touch' && (quickPreviewOn() || qpPinned) && !e.target.closest?.('[data-qp-peek]')) { const row = qpRow(e.target); qpMuted = row || qpFor || null; clearTimeout(qpTimer); clearTimeout(qpHideTimer); if (qpFor) { clearCurrent(); hideQuickPreview(); } }
 }, true);
 document.addEventListener('keydown', () => { lastPointer = 'mouse'; }, true);
 document.addEventListener('click', e => {
@@ -222,16 +293,25 @@ document.addEventListener('click', e => {
   const clip = e.target.closest?.('[data-gallery]');
   if (clip && lastPointer !== 'mouse') { e.preventDefault(); e.stopPropagation(); hideQuickPreview(); if (agFor === clip) hideGallery(); else showGallery(clip); return; }
   hideGallery();
+  const peek = e.target.closest?.('[data-qp-peek]');
+  if (peek) { // 👁: open (or close again) the kept-open preview for this tile; never opens the entry
+    e.preventDefault(); e.stopPropagation(); const row = qpRow(peek);
+    if (qpPinned && qpFor === row) { clearCurrent(); hideQuickPreview(); } else { qpReturn = peek; qpMuted = null; showQuickPreview(row, { pinned: true, keepFocus: lastPointer === 'mouse' ? '[data-qp-close]' : false }); }
+    return;
+  }
   if (qpEl && qpEl.contains(e.target)) {
     const open = e.target.closest('[data-qp-open]');
-    if (open && qpFor) { const row = qpFor; hideQuickPreview(); qpBypass = true; try { row.click(); } finally { qpBypass = false; } }
+    if (open && qpFor) { const row = qpFor; clearCurrent(); hideQuickPreview(); qpBypass = true; try { row.click(); } finally { qpBypass = false; } return; }
+    if (e.target.closest('[data-qp-close]')) { clearCurrent(); hideQuickPreview(); return; }
+    if (e.target.closest('[data-qp-next]')) return stepPreview(1);
+    if (e.target.closest('[data-qp-prev]')) return stepPreview(-1);
     return;
   }
   const row = qpRow(e.target);
   if (!qpBypass && quickPreviewOn() && row && lastPointer !== 'mouse' && row !== qpFor && !e.target.closest('dialog')) {
     e.preventDefault(); e.stopPropagation(); clearTimeout(qpTimer); showQuickPreview(row); return;
   }
-  hideQuickPreview();
+  clearCurrent(); hideQuickPreview();
 }, true);
 
 // ---- 📎 gallery (t53u): hover (or tap on touch) the attachment icon for thumbnails, 3 at a time ----
@@ -297,7 +377,7 @@ const tipLine = entry => { const h = tipHTML(entry); return h ? `<span class="ti
  *  head of a quiet "what it is" line; free-text details on their own muted line (clamped to 2 lines; the full text
  *  is in the entry and read with the tile); then tags; then tips. Nothing changes size on hover or focus. */
 const tileHead = (title, ic) => `<span class="tile-head"><strong>${title}</strong>${ic.html}</span>`;
-const stGroup = entry => entry ? `<span class="st-group">${depHTML(entry)}${docStateHTML(entry)}</span>` : '';
+const stGroup = entry => entry ? `<span class="st-group">${depHTML(entry)}${docStateHTML(entry)}${peekHTML(entry)}</span>` : ''; // the tile's controls: date status, document, 👁 preview
 const detailLine = bits => bits.length ? `<span class="tile-details">${bits.map(b => `<span>${esc(b)}</span>`).join('')}</span>` : '';
 export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   const doc = store.doc, type = S.typeById(doc, ev.typeId), entry = S.entryById(doc, ev.entryId);

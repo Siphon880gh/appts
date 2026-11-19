@@ -188,6 +188,52 @@ try:
         pg.reload(); pg.wait_for_selector('.entry-row')
         ok(pg.locator('[data-action=toggle-quick-preview]').first.get_attribute('aria-pressed') == 'true', 'Quick preview stays on after a reload')
 
+        # ---- t90u: Quick preview end to end
+        qt = pg.locator('#app [data-action=toggle-quick-preview]').first
+        ok(qt.locator('.qp-state').inner_text().strip().lower() == 'on' and qt.get_attribute('aria-keyshortcuts') == 'P', 'the switch says On in words and names its P shortcut')
+        pg.mouse.move(2, 2); pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150)
+        ok(qt.get_attribute('aria-pressed') == 'false' and qt.locator('.qp-state').inner_text().strip().lower() == 'off' and 'Quick preview off' in pg.locator('#status').inner_text(), 'P turns it off anywhere, says so, and the switch reads Off')
+        pg.fill('#cond-search', 'p'); pg.wait_for_timeout(100)
+        ok(qt.get_attribute('aria-pressed') == 'false', 'typing P in a search box does not toggle it'); pg.fill('#cond-search', ''); pg.wait_for_timeout(200)
+        pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150)
+        ok(pg.locator('#app [data-action=toggle-quick-preview]').first.get_attribute('aria-pressed') == 'true', 'P turns it back on')
+        tile = pg.locator('.entry-row:has-text("Gallery test event")').first
+        ok(tile.locator('.st-group [data-qp-peek]').count() == 1 and pg.locator('.entry-row').filter(has_not=pg.locator('[data-qp-peek]')).count() > 0, 'tiles with notes get a 👁 preview button in their control group; tiles without do not')
+        pg.mouse.move(2, 2); pg.wait_for_timeout(300); before = tile.bounding_box()
+        tile.hover(position={'x': 30, 'y': 10}); pg.wait_for_selector('#quick-preview:not([hidden])')
+        qp = pg.locator('#quick-preview'); b = qp.bounding_box(); r = tile.bounding_box()
+        ok((r['width'], r['height']) == (before['width'], before['height']), 'hover shows the preview without resizing the tile')
+        ok(b['x'] >= r['x'] + r['width'] * 0.45 or b['y'] >= r['y'] + r['height'] - 1 or b['y'] + b['height'] <= r['y'] + 1, 'the preview sits beside (or under/over) the tile, not on its title and details')
+        ok(qp.evaluate('e => getComputedStyle(e).pointerEvents') == 'none' and 'keeps a preview open' in qp.inner_text(), 'the hover preview lets clicks through and says how to keep one open')
+        # 👁 keeps it open: clickable card, steps through entries, Esc returns focus
+        pg.mouse.move(2, 2); pg.wait_for_timeout(300)
+        tile.locator('[data-qp-peek]').click(); pg.wait_for_timeout(300)
+        ok(qp.is_visible() and 'pinned' in qp.get_attribute('class') and qp.get_attribute('role') == 'dialog' and pg.locator('dialog[open]').count() == 0, '👁 opens a kept-open preview, not the entry')
+        ok(qp.evaluate('e => getComputedStyle(e).pointerEvents') == 'auto' and qp.locator('[data-qp-open]').is_visible() and tile.evaluate("e => e.classList.contains('qp-current')"), 'the kept-open card is clickable, shows Open entry, and marks its tile')
+        t1 = qp.locator('.qp-title').inner_text(); pos = qp.locator('.qp-pos').inner_text() if qp.locator('.qp-pos').count() else ''
+        pg.mouse.wheel(0, 200); pg.wait_for_timeout(300)
+        ok(qp.is_visible(), 'a kept-open preview stays while the page scrolls')
+        if qp.locator('[data-qp-next]').count():
+            qp.locator('[data-qp-next]').click(); pg.wait_for_timeout(500)
+            ok(qp.locator('.qp-title').inner_text() != t1 and qp.locator('.qp-pos').inner_text() != pos, f'› steps to the next entry with notes ({pos} → {qp.locator(".qp-pos").inner_text()})')
+            pg.keyboard.press('ArrowLeft'); pg.wait_for_timeout(500)
+            ok(qp.locator('.qp-title').inner_text() == t1, '← steps back')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        ok(not qp.is_visible() and pg.evaluate("document.activeElement?.matches('[data-qp-peek]')"), 'Esc closes it and returns focus to the 👁')
+        pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+        ok(qp.is_visible() and pg.locator('dialog[open]').count() == 0, 'Enter on the 👁 opens it by keyboard')
+        qp.locator('[data-qp-open]').click(); pg.wait_for_timeout(400)
+        ok(pg.locator('dialog[open]').count() == 1 and not qp.is_visible(), 'Open entry › opens the entry')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+        # with the mode off, 👁 still previews
+        pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150); pg.mouse.move(2, 2)
+        tile = pg.locator('.entry-row:has-text("Gallery test event")').first; tile.locator('[data-qp-peek]').click(); pg.wait_for_timeout(300)
+        ok(qp.is_visible() and 'pinned' in qp.get_attribute('class'), 'with Quick preview off, 👁 still shows a preview')
+        pg.mouse.click(5, 300); pg.wait_for_timeout(200)
+        ok(not qp.is_visible(), 'a click elsewhere dismisses it')
+        pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150)
+        pg.emulate_media(media='print'); ok(not tile.locator('[data-qp-peek]').is_visible(), 'print: no 👁'); pg.emulate_media(media='screen')
+
         # ---- 📎 gallery (t53u): 3 at a time, chevrons + scroll-snap, opens the file, wins over Quick preview
         tile = pg.locator('.entry-row:has-text("Gallery test event")').first
         tile.locator('.att-icon').hover(); pg.wait_for_selector('#att-gallery:not([hidden])')
@@ -295,6 +341,9 @@ try:
         t2.scroll_into_view_if_needed(); ip.wait_for_timeout(300)  # scrolling hides a preview; settle first
         t2.tap(position={'x': 30, 'y': 10}); ip.wait_for_timeout(300)
         ok(ip.locator('#quick-preview:not([hidden])').count() == 1 and ip.locator('dialog[open]').count() == 0, 'iPad: a tap on the tile shows the preview instead of opening it')
+        sh = ip.locator('#quick-preview'); sb = sh.bounding_box(); tb = t2.bounding_box()
+        ok('sheet' in sh.get_attribute('class') and abs(sb['y'] + sb['height'] - 1180) < 2 and tb['y'] + tb['height'] <= sb['y'] + 1, 'iPad: the preview is a bottom sheet and the tapped tile stays in view above it')
+        ok(sh.locator('[data-qp-close]').bounding_box()['height'] >= 40 and sh.locator('[data-qp-open]').bounding_box()['height'] >= 40, 'iPad: sheet buttons are thumb-sized')
         ip.tap('h1'); ip.wait_for_timeout(200)
         ok(ip.locator('#quick-preview:not([hidden])').count() == 0, 'iPad: a tap elsewhere dismisses it')
         t2.tap(position={'x': 30, 'y': 10}); ip.wait_for_timeout(300); ip.tap('#quick-preview [data-qp-open]'); ip.wait_for_timeout(400)

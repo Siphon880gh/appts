@@ -153,6 +153,16 @@ The timeline groups events by month and marks today. Filter by condition, past o
 
 On long Timeline and condition pages, once the **Quick preview** switch scrolls out of view a slim strip with the same switch stays at the top of the window (not in print). Both switches are the same setting.
 
+### Quick preview
+
+**Quick preview** shows an entry's key highlight and notes without opening it.
+
+- **Turning it on and off:** the switch says **On** or **Off** in words. Press **P** anywhere to flip it (not while typing or in a dialog); a short message confirms the change. The setting is remembered on this device.
+- **With it on, on a computer:** hover anywhere on a tile (or Tab to it) and the preview appears beside the tile on wide screens, or under or over it on narrower ones, never on the tile's title and details. Long notes fade out at the bottom. Any click dismisses it at once and goes through to what's underneath, so clicking the tile opens the entry.
+- **👁 on a tile** (only tiles with notes or a key highlight, next to the status icons) opens a preview that stays open, whether the switch is on or off. You can scroll it, step to the previous or next entry with notes with **‹ ›** (or ← →), open the entry with **Open entry ›**, and close it with **×**, **Esc**, or a click elsewhere. Its tile is highlighted while it's open.
+- **On iPad:** with the switch on, tapping a tile shows its preview as a bottom sheet (the tile stays in view above it) with ‹ ›, ×, and **Open entry ›**. Tapping the same tile again opens it; tapping anywhere else dismisses the sheet. Tapping 📎 still shows the gallery.
+- Animations are skipped with reduced motion, and none of this prints.
+
 **Date status** and **Document** rows filter by the two icons on each tile (Will communicate to/from, Uncertain, Pending, Blocked; OK, Need scan, Took pic). The chips use the tile icons and colors and show how many entries have each. Within a row they combine with OR; across rows, and with type, tag, and text filters, with AND. **All entries** and **Clear filters** reset them, and saved views keep them. Condition pages have the same two rows.
 
 ### Disruptions
