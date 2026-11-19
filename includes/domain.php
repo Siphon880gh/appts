@@ -16,7 +16,7 @@ const ID_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 const IMAGE_TYPES_BY_EXT = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'];
 const DOC_LABEL_SEEDS = ['lab' => 'Lab', 'consultation' => 'Consultation Note', 'pcp' => 'PCP Note', 'progress' => 'Progress Note', 'imaging' => 'Imaging', 'discharge' => 'Discharge Summary', 'insurance' => 'Insurance Letter', 'other' => 'Other'];
 /** Document format version. 2 = select fields may allow free text; disruption type renamed (t11u). */
-const DOC_VERSION = 3;
+const DOC_VERSION = 4;
 const HOME_HEALTH_TYPE_IDS = ['hh_auth', 'hh_visit', 'hh_event'];
 const DATE_PATTERN = '/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/D';
 
@@ -57,6 +57,8 @@ function doc_needs_migration(array $doc): bool { return (int) ($doc['version'] ?
  *    name/singular still equal the old defaults (a user's own rename is kept); built-in select fields
  *    that the seed marks allowCustom (the Status fields) get allowCustom=true unless already set.
  *  - v3: the home health built-ins (authorizations, visits, events) are appended when missing.
+ *  - v4: the built-in letter type gets an optional "Valid from" date (start of an authorization period),
+ *    after "Issued", unless a field with that id already exists (t76u).
  *  Each step runs only for documents older than that step, so a later user rename is never undone.
  * Conditions, entries, tags, labels, and attachments are never read or changed.
  */
@@ -99,6 +101,16 @@ function migrate_doc(array $doc): array {
             $type['sortOrder'] = ++$maxOrder;
             $doc['types'][] = $type;
         }
+    }
+    if ($from < 4) {
+        foreach ($doc['types'] as &$type) {
+            if (!is_array($type) || ($type['id'] ?? '') !== 'letter' || empty($type['builtin']) || !is_array($type['fields'] ?? null)) continue;
+            $ids = array_column(array_merge($type['fields'], is_array($type['retiredFields'] ?? null) ? $type['retiredFields'] : []), 'id');
+            if (in_array('valid_from', $ids, true)) continue;
+            $at = array_search('issued', array_column($type['fields'], 'id'), true);
+            array_splice($type['fields'], $at === false ? count($type['fields']) : $at + 1, 0, [['id' => 'valid_from', 'label' => 'Valid from', 'kind' => 'date', 'options' => [], 'required' => false, 'target' => '']]);
+        }
+        unset($type);
     }
     $doc['version'] = DOC_VERSION;
     return $doc;
@@ -349,6 +361,14 @@ function find_index(array $list, string $id): ?int {
     return null;
 }
 
+const DEPENDENCY_STATES = ['', 'communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked'];
+function clean_dependency($v): string {
+    if ($v === null) $v = '';
+    if (!is_string($v)) fail('Unknown date status.');
+    if (!in_array($v, DEPENDENCY_STATES, true)) fail('Unknown date status.');
+    return $v;
+}
+
 function clean_entry(array $v, ?array $old, array $doc): array {
     $conditionId = valid_id($v['conditionId'] ?? null);
     $typeId = valid_id($v['typeId'] ?? null);
@@ -398,6 +418,9 @@ function clean_entry(array $v, ?array $old, array $doc): array {
         // Key highlight: one plain-text line that stands out in every list (hover/focus the ★ icon).
         // An edit that does not send it keeps the old one, so older clients never erase it.
         'highlight' => array_key_exists('highlight', $v) ? plain_field($v, 'highlight', 2000, false, 'Key highlight') : (string) ($old['highlight'] ?? ''),
+        // Date status (t76u): is this date firm, or waiting on something (e.g. a PET scan)? An edit that
+        // does not send it keeps the old one.
+        'dependency' => array_key_exists('dependency', $v) ? clean_dependency($v['dependency']) : (string) ($old['dependency'] ?? ''),
         'attachments' => clean_attachments($v['attachments'] ?? [], $doc),
         'createdAt' => $old['createdAt'] ?? gmdate('c'),
         'updatedAt' => gmdate('c'),

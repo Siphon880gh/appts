@@ -51,6 +51,11 @@ try:
     ok(s == 200, f'wf ops accepted: {r}')
     s, r = wf.api('data'); e = next(x for x in r['doc']['entries'] if x['id'] == 'e-lab')
     ok(e['values']['f-number'] == 6.4 and e['values']['f-checkbox'] is True and e['values']['f-link'] == 'v1' and e['tagIds'] == ['tag-new'], 'custom type entry with every kind survives reload (G4, G15)')
+    # Date status (t76u): stored per entry, validated, kept when an edit leaves it out
+    v1 = next(x for x in r['doc']['entries'] if x['id'] == 'v1')
+    ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'dependency': 'pending'}}]})[0] == 200 and next(x for x in wf.api('data')[1]['doc']['entries'] if x['id'] == 'v1')['dependency'] == 'pending', 'date status saved over HTTP')
+    ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'dependency': 'soon'}}]})[0] == 400, 'unknown date status refused')
+    ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {k: v for k, v in v1.items() if k != 'dependency'}}]})[0] == 200 and next(x for x in wf.api('data')[1]['doc']['entries'] if x['id'] == 'v1')['dependency'] == 'pending', 'an edit without the status keeps it')
 
     # Removing a field and archiving the type keep data
     ctype2 = dict(ctype, fields=[f for f in ctype['fields'] if f['id'] != 'f-text'], archived=True)
@@ -138,7 +143,7 @@ try:
     ok(mc.api('ops', {'ops': ops})[0] == 200, 'free-text status accepted')
     doc = mc.api('data')[1]['doc']
     ok(next(e for e in doc['entries'] if e['id'] == 'entry-ft')['values']['status'] == 'Waiting on fax', 'free-text status reloads verbatim (G28)')
-    ok(doc['version'] == 3 and next(t for t in doc['types'] if t['id'] == 'disruption')['name'] == 'Other care disruptions', 'current documents are v3 with the new name')
+    ok(doc['version'] == 4 and next(t for t in doc['types'] if t['id'] == 'disruption')['name'] == 'Other care disruptions', 'current documents are v4 with the new name')
     # Turn the stored file back into a v1 document with a user-renamed disruption type, then load it.
     hh_ids = ['hh_auth', 'hh_visit', 'hh_event']
     v1 = json.loads(json.dumps(doc)); v1['version'] = 1
@@ -152,7 +157,7 @@ try:
     v1_bytes = guard + json.dumps(v1, indent=4, ensure_ascii=False).encode(); path.write_bytes(v1_bytes)
     bdir = storage / 'backups' / 'wf'; before_backups = {b.name for b in bdir.glob('*.json.php')}
     m = mc.api('data')[1]['doc']; mt = {t['id']: t for t in m['types']}
-    ok(m['version'] == 3 and json.loads(path.read_bytes()[len(guard):])['version'] == 3, 'v1 document migrated and saved on load (G31)')
+    ok(m['version'] == 4 and json.loads(path.read_bytes()[len(guard):])['version'] == 4, 'v1 document migrated and saved on load (G31)')
     new_backups = [b for b in bdir.glob('*.json.php') if b.name not in before_backups]
     ok(len(new_backups) == 1 and new_backups[0].read_bytes() == v1_bytes, 'migration backed up the exact v1 bytes first (G31)')
     after_backups = {b.name for b in bdir.glob('*.json.php')}
@@ -168,7 +173,7 @@ try:
     before_backups = {b.name for b in bdir.glob('*.json.php')}
     m3 = mc.api('data')[1]['doc']
     new_backups = [b for b in bdir.glob('*.json.php') if b.name not in before_backups]
-    ok(m3['version'] == 3 and [t['id'] for t in m3['types']] == [t['id'] for t in v2['types']] + hh_ids, 'v2 document gains the home health types on load (G35)')
+    ok(m3['version'] == 4 and [t['id'] for t in m3['types']] == [t['id'] for t in v2['types']] + hh_ids, 'v2 document gains the home health types on load (G35)')
     ok(len(new_backups) == 1 and new_backups[0].read_bytes() == v2_bytes, 'v3 migration backed up the exact v2 bytes first (G35)')
     ok(json.dumps(m3['types'][:len(v2['types'])], sort_keys=True) == json.dumps(v2['types'], sort_keys=True), 'existing type definitions unchanged by v3 (G35)')
     ok(all(json.dumps(m3[k], sort_keys=True) == json.dumps(v2[k], sort_keys=True) for k in ['conditions', 'entries', 'tags', 'docLabels']), 'v3 left conditions, entries, tags, labels unchanged (G35)')

@@ -117,7 +117,7 @@ $statusTypes = [];
 foreach ($seedTypes as $t) foreach ($t['fields'] as $f) if ($f['label'] === 'Status') { ok($f['kind'] === 'select' && $f['allowCustom'] === true, "{$t['id']} status allows free text"); $statusTypes[] = $t['id']; }
 ok($statusTypes === ['visit', 'letter', 'appeal', 'supply', 'treatment', 'hh_auth'], 'all 6 built-in status fields found');
 ok($byId['doctor']['fields'][array_search('role', array_column($byId['doctor']['fields'], 'id'), true)]['allowCustom'] === false, 'non-status selects stay preset-only');
-ok(new_doc()['version'] === DOC_VERSION && DOC_VERSION === 3, 'new documents are version 3');
+ok(new_doc()['version'] === DOC_VERSION && DOC_VERSION === 4, 'new documents are version 4');
 
 /** Build what a version-1 document looked like: old name, no allowCustom flags. */
 function without_home_health(array $doc): array {
@@ -191,9 +191,10 @@ $v2['types'][] = ['id' => 'custom-hh', 'name' => 'Nurse notes', 'singular' => 'N
 $m3 = migrate_doc($v2);
 $m3t = [];
 foreach ($m3['types'] as $t) $m3t[$t['id']] = $t;
-ok($m3['version'] === 3, 'v2 document migrates to v3');
+ok($m3['version'] === DOC_VERSION, 'v2 document migrates to the current version');
+$noValidFrom = function (array $types): array { foreach ($types as &$t) if ($t['id'] === 'letter') $t['fields'] = array_values(array_filter($t['fields'], function ($f) { return $f['id'] !== 'valid_from'; })); unset($t); return $types; };
 ok(array_column($m3['types'], 'id') === array_merge(array_column($v2['types'], 'id'), HOME_HEALTH_TYPE_IDS), 'v3 appends hh_auth, hh_visit, hh_event after the existing types');
-ok($enc(array_slice($m3['types'], 0, count($v2['types']))) === $enc($v2['types']), 'v3 leaves every existing type byte-identical (no re-run of the v2 rename)');
+ok($enc($noValidFrom(array_slice($m3['types'], 0, count($v2['types'])))) === $enc($noValidFrom($v2['types'])), 'v3 leaves every existing type byte-identical (no re-run of the v2 rename)');
 ok($m3t['hh_auth']['sortOrder'] === 41 && $m3t['hh_visit']['sortOrder'] === 42 && $m3t['hh_event']['sortOrder'] === 43, 'new types sort after the account\'s own types');
 ok($m3t['hh_auth']['builtin'] === true && $m3t['hh_visit']['fields'][4]['allowCustom'] === true, 'new types arrive as built-ins with free-text outcome');
 foreach (array_keys($v2) as $k) if ($k !== 'types' && $k !== 'version') ok($enc($m3[$k]) === $enc($v2[$k]), "v3 leaves '$k' byte-identical");
@@ -205,11 +206,43 @@ ok(count(array_keys(array_column($mc['types'], 'id'), 'hh_visit')) === 1 && $enc
 write_doc('mig3', $v2);
 $b3 = count(list_backups('mig3'));
 $s3 = migrate_stored_doc('mig3');
-ok($s3['version'] === 3 && count(list_backups('mig3')) === $b3 + 1, 'stored v2 document backed up, then migrated to v3');
+ok($s3['version'] === DOC_VERSION && count(list_backups('mig3')) === $b3 + 1, 'stored v2 document backed up, then migrated');
 ok($enc(read_doc('mig3')['entries']) === $enc($v2['entries']), 'stored v2 entries unchanged by the v3 migration');
 // Free-text values are stored as-is; the flag survives type edits.
 $fx = apply_ops(new_doc(), [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c1', 'name' => 'Heel']], ['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Wound check', 'values' => ['date' => '2026-11-20', 'status' => 'Waiting on fax']]]]);
 ok($fx['entries'][0]['values']['status'] === 'Waiting on fax', 'free-text status saved verbatim');
+// ---- v4 (t76u): letters gain an optional "Valid from" date right after "Issued"; nothing else changes.
+$v3 = demo_doc('2026-11-17');
+$v3['version'] = 3;
+foreach ($v3['types'] as &$t) if ($t['id'] === 'letter') $t['fields'] = array_values(array_filter($t['fields'], function ($f) { return $f['id'] !== 'valid_from'; }));
+unset($t);
+$m4 = migrate_doc($v3);
+$m4t = [];
+foreach ($m4['types'] as $t) $m4t[$t['id']] = $t;
+$lf = array_column($m4t['letter']['fields'], 'id');
+ok($m4['version'] === 4 && $lf[array_search('issued', $lf, true) + 1] === 'valid_from', 'v4 adds Valid from right after Issued');
+ok($m4t['letter']['fields'][array_search('valid_from', $lf, true)]['kind'] === 'date' && $m4t['letter']['fields'][array_search('valid_from', $lf, true)]['required'] === false, 'Valid from is an optional date');
+ok($enc($noValidFrom($m4['types'])) === $enc($v3['types']), 'v4 leaves every other type and field byte-identical');
+foreach (array_keys($v3) as $k) if ($k !== 'types' && $k !== 'version') ok($enc($m4[$k]) === $enc($v3[$k]), "v4 leaves '$k' byte-identical (no dates invented)");
+ok($enc(migrate_doc($m4)) === $enc($m4), 'v4 migration is idempotent');
+$own = $v3;
+foreach ($own['types'] as &$t) if ($t['id'] === 'letter') { $t['retiredFields'][] = ['id' => 'valid_from', 'label' => 'Starts', 'kind' => 'date', 'options' => [], 'required' => false, 'target' => '']; }
+unset($t);
+$mo = migrate_doc($own);
+ok(!in_array('valid_from', array_column(array_values(array_filter($mo['types'], function ($t) { return $t['id'] === 'letter'; }))[0]['fields'], 'id'), true), 'a removed Valid from field stays removed');
+$custom = $v3;
+foreach ($custom['types'] as &$t) if ($t['id'] === 'letter') $t['builtin'] = false;
+unset($t);
+ok($enc(migrate_doc($custom)['types']) === $enc($custom['types']), 'a non-built-in letter type is left alone');
+// Date status (dependency): one of six states, kept when a save omits it, cleared with ''.
+$dp = apply_ops(new_doc(), [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c1', 'name' => 'Heel']], ['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up', 'values' => ['date' => '2026-12-01'], 'dependency' => 'communicate-to']]]);
+ok($dp['entries'][0]['dependency'] === 'communicate-to', 'date status saved');
+$dp2 = apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up, edited', 'values' => ['date' => '2026-12-01']]]]);
+ok($dp2['entries'][0]['dependency'] === 'communicate-to', 'an edit without a date status keeps it');
+foreach (['communicate-from', 'uncertain', 'pending', 'blocked', ''] as $st) { $d = apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'dependency' => $st]]]); ok($d['entries'][0]['dependency'] === $st, "date status '$st' accepted"); }
+throws(function () use ($dp) { apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'dependency' => 'maybe']]]); }, 'unknown date status rejected');
+throws(function () use ($dp) { apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'dependency' => ['pending']]]]); }, 'non-string date status rejected');
+ok(($fx['entries'][0]['dependency'] ?? null) === '', 'entries without a date status store an empty one');
 $ct = clean_type(['id' => 'ct', 'name' => 'Labs', 'fields' => [['id' => 'res', 'label' => 'Result', 'kind' => 'select', 'options' => ['Low', 'High'], 'allowCustom' => true], ['id' => 'n', 'label' => 'Note', 'kind' => 'text', 'allowCustom' => true]]], null);
 ok($ct['fields'][0]['allowCustom'] === true && !array_key_exists('allowCustom', $ct['fields'][1]), 'allowCustom kept on selects only');
 

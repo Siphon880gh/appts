@@ -171,7 +171,7 @@
     "id": "issued",
     "label": "Issued",
     "kind": "date"
-   },
+   }, {"id": "valid_from", "label": "Valid from", "kind": "date"},
    {
     "id": "valid_until",
     "label": "Valid until",
