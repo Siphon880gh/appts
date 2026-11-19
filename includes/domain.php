@@ -361,6 +361,13 @@ function find_index(array $list, string $id): ?int {
     return null;
 }
 
+/** Paper trail of an entry (t80u): '' none, 'ok' captured and scanned, 'need-scan', 'took-pic' (photo, not scanned yet). */
+const DOC_STATES = ['', 'ok', 'need-scan', 'took-pic'];
+function clean_doc_state($v): string {
+    if ($v === null) $v = '';
+    if (!is_string($v) || !in_array($v, DOC_STATES, true)) fail('Unknown document state.');
+    return $v;
+}
 const DEPENDENCY_STATES = ['', 'communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked'];
 function clean_dependency($v): string {
     if ($v === null) $v = '';
@@ -421,6 +428,7 @@ function clean_entry(array $v, ?array $old, array $doc): array {
         // Date status (t76u): is this date firm, or waiting on something (e.g. a PET scan)? An edit that
         // does not send it keeps the old one.
         'dependency' => array_key_exists('dependency', $v) ? clean_dependency($v['dependency']) : (string) ($old['dependency'] ?? ''),
+        'docState' => array_key_exists('docState', $v) ? clean_doc_state($v['docState']) : (string) ($old['docState'] ?? ''),
         'attachments' => clean_attachments($v['attachments'] ?? [], $doc),
         'createdAt' => $old['createdAt'] ?? gmdate('c'),
         'updatedAt' => gmdate('c'),

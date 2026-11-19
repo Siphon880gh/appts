@@ -56,6 +56,8 @@ try:
     ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'dependency': 'pending'}}]})[0] == 200 and next(x for x in wf.api('data')[1]['doc']['entries'] if x['id'] == 'v1')['dependency'] == 'pending', 'date status saved over HTTP')
     ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'dependency': 'soon'}}]})[0] == 400, 'unknown date status refused')
     ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {k: v for k, v in v1.items() if k != 'dependency'}}]})[0] == 200 and next(x for x in wf.api('data')[1]['doc']['entries'] if x['id'] == 'v1')['dependency'] == 'pending', 'an edit without the status keeps it')
+    ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'docState': 'need-scan'}}]})[0] == 200 and next(x for x in wf.api('data')[1]['doc']['entries'] if x['id'] == 'v1')['docState'] == 'need-scan', 'document state saved over HTTP (t80u)')
+    ok(wf.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**v1, 'docState': 'faxed'}}]})[0] == 400, 'unknown document state refused')
 
     # Removing a field and archiving the type keep data
     ctype2 = dict(ctype, fields=[f for f in ctype['fields'] if f['id'] != 'f-text'], archived=True)

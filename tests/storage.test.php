@@ -243,6 +243,13 @@ foreach (['communicate-from', 'uncertain', 'pending', 'blocked', ''] as $st) { $
 throws(function () use ($dp) { apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'dependency' => 'maybe']]]); }, 'unknown date status rejected');
 throws(function () use ($dp) { apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'dependency' => ['pending']]]]); }, 'non-string date status rejected');
 ok(($fx['entries'][0]['dependency'] ?? null) === '', 'entries without a date status store an empty one');
+// Document state (t80u): '', ok, need-scan, took-pic; kept when an edit omits it.
+$ds = apply_ops($dp, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => 'took-pic']]]);
+ok($ds['entries'][0]['docState'] === 'took-pic' && $ds['entries'][0]['dependency'] === 'communicate-to', 'document state saved next to the date status');
+ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'G', 'values' => []]]])['entries'][0]['docState'] === 'took-pic', 'an edit without a document state keeps it');
+foreach (['ok', 'need-scan', ''] as $st) ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => $st]]])['entries'][0]['docState'] === $st, "document state '$st' accepted");
+throws(function () use ($ds) { apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => 'faxed']]]); }, 'unknown document state rejected');
+ok(($fx['entries'][0]['docState'] ?? null) === '', 'entries without a document state store an empty one');
 $ct = clean_type(['id' => 'ct', 'name' => 'Labs', 'fields' => [['id' => 'res', 'label' => 'Result', 'kind' => 'select', 'options' => ['Low', 'High'], 'allowCustom' => true], ['id' => 'n', 'label' => 'Note', 'kind' => 'text', 'allowCustom' => true]]], null);
 ok($ct['fields'][0]['allowCustom'] === true && !array_key_exists('allowCustom', $ct['fields'][1]), 'allowCustom kept on selects only');
 
