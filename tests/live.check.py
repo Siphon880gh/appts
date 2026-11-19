@@ -96,6 +96,9 @@ st, plan = demo.api('offline-plan')
 ok(st == 200 and plan['account'] == 'demo' and plan['estimate']['totalBytes'] > 0 and 'wf' not in json.dumps([c['name'] for c in plan['conditions']]), 'offline-plan answers for demo through Apache (own account only)')
 st, body, headers = Client(Remote()).raw('sw.php')
 ok(st == 200 and 'javascript' in headers.get('Content-Type', '') and plan['version'].encode() in body, 'sw.php serves the service worker through Apache')
+for asset in ['js/app.js', 'js/dateStatus.js', 'styles.css']:
+    st, _, headers = Client(Remote()).raw(asset)
+    ok(st == 200 and 'no-cache' in headers.get('Cache-Control', ''), f'{asset} is served with Cache-Control: no-cache, so browsers revalidate instead of running a stale copy (t80u)')
 ok(Client(Remote()).raw('includes/sw.js')[0] in (403, 404) and Client(Remote()).raw('includes/offline.php')[0] in (403, 404), 'includes/sw.js and includes/offline.php are not web-readable')
 ok(Client(Remote()).api('offline-plan')[0] == 401, 'offline-plan needs sign-in through Apache')
 with sync_playwright() as p:

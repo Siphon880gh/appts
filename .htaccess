@@ -19,3 +19,11 @@
         Deny from all
     </IfModule>
 </FilesMatch>
+
+# App code is fetched without version numbers (ES modules), so browsers must revalidate it
+# (a cheap 304 when unchanged) instead of guessing freshness and running stale JS/CSS (t80u).
+<IfModule mod_headers.c>
+    <FilesMatch "\.(js|mjs|css)$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
