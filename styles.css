@@ -561,13 +561,14 @@ html.cs-open body{padding-bottom:44vh}
 .dep-uncertain{--dep:#a15c00;--dep-bg:#fff1d6}.dep-uncertain .st-btn{border-radius:4px}
 .dep-pending{--dep:#6b21a8;--dep-bg:#f1e4ff}
 .dep-blocked{--dep:#b42318;--dep-bg:#fde4e1}.dep-blocked .st-btn{border-width:2.5px}
-.st-label{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;font-size:11px;font-weight:800;color:var(--dep);transition:max-width .25s ease,opacity .2s ease,margin .25s ease}
-.st-info{display:inline-grid;place-items:center;width:0;height:18px;overflow:hidden;opacity:0;border-radius:50%;border:1px solid transparent;font:italic 700 11px Georgia,serif;color:#1f5f99;cursor:help;transition:width .25s ease,opacity .2s ease,margin .25s ease}
+.st-label{white-space:nowrap;font-size:11px;font-weight:800;color:var(--dep);margin-left:5px}
+/* A set status always shows its label; no status shows just the dashed icon. Hover never changes sizes (t83u). */
+:is(.dep-none,.docst-none)>.st-label{display:none}
+.st-info{display:inline-grid;place-items:center;width:16px;height:16px;margin-left:3px;border-radius:50%;border:1px solid #c3ccd6;font:italic 700 10px Georgia,serif;color:#1f5f99;cursor:help;opacity:.7;transition:opacity .15s ease,border-color .15s ease}
 /* No status: a clearly visible dashed outline at rest on every tile, in every view (t80u, t81u). */
 .st .st-btn{opacity:1}
-:is(.event,.entry-row):is(:hover,:focus,:focus-within) .st-label,.st.show .st-label{max-width:180px;opacity:1;margin-left:5px}
-:is(.event,.entry-row):is(:hover,:focus,:focus-within) .st-info,.st.show .st-info{width:18px;opacity:1;margin-left:4px;border-color:#8fa3b8}
-@media (hover:none){.st-info{width:18px;opacity:.8;margin-left:4px;border-color:#b8c3cf}}
+:is(.event,.entry-row):is(:hover,:focus,:focus-within) .st-info,.st.show .st-info,.st-info:hover{opacity:1;border-color:#8fa3b8}
+@media (hover:none){.st-info{opacity:.85}}
 .dep-pop{position:fixed;z-index:60;background:var(--paper);border:1px solid #8fa3b8;box-shadow:0 10px 30px rgba(23,41,67,.22);border-radius:6px;padding:12px 14px;font-size:13px;line-height:1.4}
 .dep-pop-h{font-weight:800;margin:0 0 8px}.dep-pop-h small{font-weight:600;color:var(--muted);margin-left:6px}
 .dep-pop ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -591,7 +592,6 @@ html.cs-open body{padding-bottom:44vh}
   .span-full{max-width:none!important;opacity:1!important}
   .span-related{max-height:none!important;opacity:1!important}
   .span-toggle{border:0;background:none!important;color:inherit!important}
-  .st-label{max-width:none!important;opacity:1!important;margin-left:4px}
   .dep-none,.docst-none,.st-info,.dep-pop,.needs-input{display:none!important}
 }
 /* ---- Tips (t79u): subtle, factual reminders from the entry's own dates ---- */
@@ -603,3 +603,7 @@ html.cs-open body{padding-bottom:44vh}
 /* Status filter chips (t82u): the tile icons, small, in the chip */
 .status-chip{gap:6px}.status-chip .st{order:0}.status-chip .st-btn{width:18px;height:18px;cursor:inherit}.status-chip .st-btn svg{width:11px;height:11px}
 .status-chip.zero{opacity:.6}.status-chip.zero[aria-pressed=true]{opacity:1}
+/* Tags and tips on their own lines under the meta row (t83u): quieter than the title, never reflowed by the row above */
+.tile-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.tile-tags .tag{font-size:10.5px;font-weight:650;padding:1px 7px;background:transparent;border-color:#d6e2ec;color:#3d4a5a}
+.tile-tips{display:flex;flex-direction:column;gap:2px;margin-top:4px}

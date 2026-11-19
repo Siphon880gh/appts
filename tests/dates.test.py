@@ -31,7 +31,7 @@ doc = srv.api('data')[1]['doc']
 # Two letters that need dates: an approved referral with none, and one with only an end date.
 srv.api('ops', {'ops': [
     {'op': 'put', 'kind': 'entry', 'value': {'id': 'letter-nodates', 'conditionId': 'cond-knee', 'typeId': 'letter', 'title': 'Referral approved - imaging', 'values': {'letter_kind': 'Referral', 'status': 'Approved'}, 'tagIds': []}},
-    {'op': 'put', 'kind': 'entry', 'value': {'id': 'ins-denied', 'conditionId': 'cond-knee', 'typeId': 'insurance_event', 'title': 'MRI denied by insurance', 'values': {'date': '2026-11-10', 'event_kind': 'Denied', 'respond_by': '2027-01-09'}, 'tagIds': []}},
+    {'op': 'put', 'kind': 'entry', 'value': {'id': 'ins-denied', 'conditionId': 'cond-knee', 'typeId': 'insurance_event', 'title': 'MRI denied by insurance', 'values': {'date': '2026-11-10', 'event_kind': 'Denied', 'respond_by': '2027-01-09'}, 'tagIds': ['tag-urgent', 'tag-paperwork']}},
     {'op': 'put', 'kind': 'entry', 'value': {'id': 'ins-denied-noend', 'conditionId': 'cond-knee', 'typeId': 'insurance_event', 'title': 'PT visits denied', 'values': {'date': '2026-11-11', 'event_kind': 'Denied'}, 'tagIds': []}},
     {'op': 'put', 'kind': 'entry', 'value': {'id': 'letter-endonly', 'conditionId': 'cond-knee', 'typeId': 'letter', 'title': 'Authorization - PET scan', 'values': {'letter_kind': 'Prior authorization', 'status': 'Pending', 'valid_until': '2027-01-15'}, 'tagIds': []}},
 ]})
@@ -91,6 +91,17 @@ try:
         vis = pg.evaluate("[...document.querySelectorAll('section.month .event .st-btn')].map(b => +getComputedStyle(b).opacity)")
         ok(vis and min(vis) == 1 and len(vis) == 2 * pg.locator('section.month .event').count(), f'every Timeline tile shows both icons at rest ({len(vis)} icons)')
         shot(pg.locator('.event[data-id="ins-denied"]'), 'denial-span.png')
+        # t83u: tags and tips on their own lines; hovering never moves anything
+        def no_reflow(p, sel, tag):
+            p.mouse.move(2, 2); p.wait_for_timeout(300); t = p.locator(sel); t.scroll_into_view_if_needed(); p.mouse.move(2, 2); p.wait_for_timeout(300)
+            m = "e => { const r = x => x && (b => [b.x, b.y, b.width, b.height].map(Math.round))(x.getBoundingClientRect()); return { tile: r(e), meta: r(e.querySelector('.meta')), tags: r(e.querySelector('.tile-tags')), tip: r(e.querySelector('.tile-tips')), next: r(e.closest('li').nextElementSibling) } }"
+            a = t.evaluate(m); t.hover(); p.wait_for_timeout(450); b = t.evaluate(m)
+            t.locator('.dep-btn').hover(); p.wait_for_timeout(300); c = t.evaluate(m)
+            ok(a['tags'] and a['tags'][1] >= a['meta'][1] + a['meta'][3] - 1, f'{tag}: tags sit on their own line under the meta row')
+            ok(a == b == c, f'{tag}: hovering the tile or its status icon moves nothing (tile, meta, tags, tip, next tile) {a} {b} {c}')
+        no_reflow(pg, '.event[data-id="ins-denied"]', 'desktop denial tile')
+        ipw = page_for(820, 1180); login(ipw); go(ipw, '#/timeline'); ipw.wait_for_selector('.span-date')
+        no_reflow(ipw, '.event[data-id="ins-denied"]', 'iPad-width denial tile'); ipw.context.close()
         go(pg, '#/c/cond-knee'); pg.wait_for_selector('.type-section')
         ok(pg.locator('.entry-row[data-id="letter-pt-ref"] .span-date').count() == 1, 'condition page rows show the period too')
 
@@ -135,9 +146,9 @@ try:
         pg.mouse.move(5, 5); pg.wait_for_timeout(350)
         ok(dep().locator('.dep-btn').evaluate('e => +getComputedStyle(e).opacity') == 1 and dep().locator('.dep-btn').bounding_box()['width'] >= 20 and dep().locator('.dep-btn').evaluate('e => getComputedStyle(e).borderTopColor') == 'rgb(75, 85, 99)', 'the no-status icon is clearly visible at rest (dark dashed outline), not only on hover')
         pg.mouse.move(5, 5); pg.wait_for_timeout(350)
-        ok(dep().locator('.dep-label').bounding_box()['width'] < 1, 'label collapsed when the tile is not hovered or selected')
-        row().hover(); pg.wait_for_timeout(400)
-        ok(dep().locator('.dep-label').bounding_box()['width'] > 20 and dep().locator('.dep-info').bounding_box()['width'] > 10, 'label and (i) show on hover')
+        ok(not dep().locator('.dep-label').is_visible() and dep().locator('.dep-info').bounding_box()['width'] > 10, 'no status: just the dashed icon and a quiet (i), no label')
+        before = row().bounding_box(); row().hover(); pg.wait_for_timeout(400)
+        ok((lambda b: (b['width'], b['height']) == (before['width'], before['height']))(row().bounding_box()) and dep().locator('.dep-info').evaluate('e => +getComputedStyle(e).opacity') == 1, 'hover only brightens the (i); the tile does not change size')
         order, colors = [], set()
         for want in ['communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked', 'none']:
             row().locator('.dep-btn').click(); ok(wait_js(pg, f"document.querySelector('.entry-row[data-id=\"visit-knee-follow\"] .dep')?.dataset.dep === '{want}'"), f'tap cycles to {want}')
@@ -176,7 +187,7 @@ try:
         ds = lambda: row().locator('.docst')
         ok(ds().count() == 1 and ds().get_attribute('data-docst') == 'none' and row().locator('.st').count() == 2, 'each tile has a second icon slot for the document, starting at none')
         ok(ds().locator('.docst-btn').evaluate('e => +getComputedStyle(e).opacity') == 1, 'the empty document icon is clearly visible at rest')
-        ok(ds().locator('.docst-label').bounding_box()['width'] < 1, 'document label collapsed at rest')
+        ok(not ds().locator('.docst-label').is_visible(), 'no document label while there is no document state')
         dlabels, dcolors = [], set()
         for want in ['ok', 'need-scan', 'took-pic', 'none']:
             row().locator('.docst-btn').click()
