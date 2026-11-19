@@ -291,6 +291,7 @@ try:
         ip.evaluate("localStorage.setItem('appts.quickPreview', '1')"); ip.reload(); ip.wait_for_selector('.condition-card')
         go(ip, '#/c/cond-knee'); ip.wait_for_selector('.entry-row')
         t2 = ip.locator('.entry-row:has-text("Gallery test event")').first
+        t2.scroll_into_view_if_needed(); ip.wait_for_timeout(300)  # scrolling hides a preview; settle first
         t2.tap(position={'x': 30, 'y': 10}); ip.wait_for_timeout(300)
         ok(ip.locator('#quick-preview:not([hidden])').count() == 1 and ip.locator('dialog[open]').count() == 0, 'iPad: a tap on the tile shows the preview instead of opening it')
         ip.tap('h1'); ip.wait_for_timeout(200)

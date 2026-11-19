@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs every automated gate: PHP lint (current PHP and PHP 7.4), storage, intake CLI, PDF thumbnails, domain/schema, offline merge, API (real php -S), browser, Offline mode, and Disruptions + @mentions (Playwright).
+# Runs every automated gate: PHP lint (current PHP and PHP 7.4), storage, intake CLI, PDF thumbnails, domain/schema, offline merge, API (real php -S), browser, Offline mode, Disruptions + @mentions, and date ranges / date status (Playwright).
 # Usage: sh tests/run-all.sh [--screens|--no-screens]
 #   APPTS_PHP=/path/to/php      run the whole suite (php -r, php -S) with that binary
 #   APPTS_PHP74=/path/to/php7.4 PHP 7.4 binary for the compatibility gate (default: MAMP's)
@@ -43,4 +43,5 @@ step "disruptions + mentions" 1 python3 tests/disruptions-mentions.test.py "${1:
 step "UI extras (dialogs, previews, filters, memo)" 1 python3 tests/ui-extras.test.py "${1:---no-screens}"
 step "PDF previews (server + browser fallback)" 1 python3 tests/thumbs.test.py "${1:---no-screens}"
 step "Cache refresh (versioned thumbs, Offline mode invalidation)" 1 python3 tests/cache-refresh.test.py
+step "Date ranges, date status, Need your input" 1 python3 tests/dates.test.py "${1:---no-screens}"
 echo "ALL GATES PASS"
