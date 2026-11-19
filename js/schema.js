@@ -438,6 +438,16 @@ export const DEPENDENCY = [
 export const dependencyOf = entry => DEPENDENCY.find(d => d.id === (entry?.dependency || '')) || DEPENDENCY[0];
 export const nextDependency = id => DEPENDENCY[(DEPENDENCY.findIndex(d => d.id === (id || '')) + 1) % DEPENDENCY.length].id;
 
+// ---- Document state (t80u): is the paperwork for this entry captured? A second icon slot on tiles. ----
+export const DOC_STATES = [
+  { id: '', label: 'No document status', icon: '▫', help: 'Nothing recorded about the paperwork yet.' },
+  { id: 'ok', label: 'OK', icon: '✓', help: 'The document is captured and scanned.' },
+  { id: 'need-scan', label: 'Need scan', icon: '⎙', help: 'There is a paper document that still needs to be scanned.' },
+  { id: 'took-pic', label: 'Took pic', icon: '◙', help: 'You took a photo of it, but it is not scanned yet.' },
+];
+export const docStateOf = entry => DOC_STATES.find(d => d.id === (entry?.docState || '')) || DOC_STATES[0];
+export const nextDocState = id => DOC_STATES[(DOC_STATES.findIndex(d => d.id === (id || '')) + 1) % DOC_STATES.length].id;
+
 // ---- Need your input (t77u): missing information the app asks for. Add rules to extend it. ----------
 const AUTH_KINDS = new Set(['referral', 'prior authorization']);
 export const NEEDS_INPUT_RULES = [

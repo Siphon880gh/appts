@@ -298,6 +298,11 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   for (let i = 0; i < 6; i++) { id = S.nextDependency(id); seen.push(id); }
   eq(seen, ['communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked', ''], 'tapping cycles through every state back to none');
   eq(S.dependencyOf({}).id, '', 'entries without a status read as none');
+  eq(S.DOC_STATES.map(d => [d.id, d.label]), [['', 'No document status'], ['ok', 'OK'], ['need-scan', 'Need scan'], ['took-pic', 'Took pic']], 'document states, in cycle order');
+  let ds = '', dseen = []; for (let i = 0; i < 4; i++) { ds = S.nextDocState(ds); dseen.push(ds); }
+  eq(dseen, ['ok', 'need-scan', 'took-pic', ''], 'document state cycles back to none');
+  ok(/scanned/.test(S.DOC_STATES[1].help) && /not scanned/.test(S.DOC_STATES[3].help), 'OK = captured and scanned; Took pic = not scanned yet');
+  eq(S.docStateOf({}).id, '', 'entries without a document state read as none');
   // Need your input
   const need = S.needsInput(doc, { conditionId: 'c1' }).map(i => i.key);
   eq(need, ['ref-issued:valid_from', 'ref-nodates:valid_from', 'ref-nodates:valid_until', 'hh1:end'], 'Need your input: authorizations missing a start or end date only');

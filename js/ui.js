@@ -4,7 +4,7 @@ import { typeBadge } from './icons.js';
 import { store } from './store.js';
 import { imageURL } from './images.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
-import { spanHTML, depHTML } from './dateStatus.js';
+import { spanHTML, depHTML, docStateHTML } from './dateStatus.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -278,11 +278,11 @@ export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   // An authorization period sits at its start date as "–Nov 4"; the hyphen expands the range (t76u).
   const span = ev.span && entry ? S.spanFor(type, entry) : null;
   const right = span ? spanHTML(doc, entry, span) : relLabel(ev.date, { time: eventTime(entry, ev) });
-  const dep = entry?.dependency ? `; date status ${S.dependencyOf(entry).label}` : '';
+  const dep = (entry?.dependency ? `; date status ${S.dependencyOf(entry).label}` : '') + (entry?.docState ? `; document ${S.docStateOf(entry).label}` : '');
   const tips = entry ? S.tipsFor(doc, entry).map(t => `; tip: ${t.text}`).join('') : '';
   const ic = entryIcons(entry), label = `${span ? 'Authorization period' : ev.label}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${dep}${tips}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
-  if (compact) return `<li><button type="button" class="event compact" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}<span class="event-main"><strong>${typeBadge(type, 'sm')} ${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${tipHTML(entry)}</span></span>${right}</button></li>`;
-  return `<li><button type="button" class="event" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main"><strong>${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${showCondition ? `<span>${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).slice(0, 2).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}${tipHTML(entry)}</span></span>${right}</button></li>`;
+  if (compact) return `<li><button type="button" class="event compact" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}<span class="event-main"><strong>${typeBadge(type, 'sm')} ${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}${docStateHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${tipHTML(entry)}</span></span>${right}</button></li>`;
+  return `<li><button type="button" class="event" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main"><strong>${esc(ev.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}${docStateHTML(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${showCondition ? `<span>${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).slice(0, 2).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}${tipHTML(entry)}</span></span>${right}</button></li>`;
 }
 export function entryRow(entry) {
   const doc = store.doc, type = S.typeById(doc, entry.typeId), date = S.primaryDate(type, entry);
@@ -291,7 +291,7 @@ export function entryRow(entry) {
   const nextEv = S.entryEvents(doc, entry, { spans: false }).filter(e => e.date >= S.today()).sort((a, b) => a.date.localeCompare(b.date))[0];
   const span = S.spanFor(type, entry);
   const rel = span ? spanHTML(doc, entry, span) : nextEv ? `<span class="rel-wrap">${nextEv.primary ? '' : `<small>${esc(nextEv.label)}</small>`}${relLabel(nextEv.date, { time: eventTime(entry, nextEv) })}</span>` : date ? relLabel(date, { time: eventTime(entry, { primary: true }) }) : '';
-  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main"><strong>${esc(entry.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}${!span && date && nextEv && !nextEv.primary ? `<span>${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}${tipHTML(entry)}</span></span>${rel}</button></li>`;
+  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main"><strong>${esc(entry.title)}</strong>${ic.html}<span class="meta">${depHTML(entry)}${docStateHTML(entry)}${!span && date && nextEv && !nextEv.primary ? `<span>${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}${entrySummary(entry, type).map(b => `<span>${esc(b)}</span>`).join('')}${tagsFor(entry).map(tagChip).join('')}${tipHTML(entry)}</span></span>${rel}</button></li>`;
 }
 export function typeChip(type, count, pressed, action) {
   return `<button type="button" class="chip" data-action="${action}" data-id="${esc(type.id)}" aria-pressed="${pressed}">${typeBadge(type, 'sm')}${esc(type.name)}<span class="count">${count}</span></button>`;
