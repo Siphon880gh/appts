@@ -108,6 +108,15 @@ Letters gained the optional **Valid from** date with document version 4 (added r
 
 When an approved referral or prior authorization (or a home health authorization) is missing its start or end date, the condition page lists it under **Need your input**, near the top. Each item names the record and the missing date (with the Issued date as a hint, never prefilled). Enter the date and choose **Save**: it saves like any other edit (Offline mode included) and the item disappears. The section is hidden when nothing is missing. New kinds of missing-information checks are added as rules in `S.NEEDS_INPUT_RULES` (`js/schema.js`).
 
+### Tips
+
+Some tiles carry a short, subtle tip computed only from dates already on the record (no tip without an end date):
+
+- **Denied** (an insurance event with *Denied*, a letter or home health authorization with status *Denied*, or a *Denied* tag) with an end date (*Respond by*, *Valid until*, or *End*): "You have until Jan 9, 2027 to appeal."
+- **Approved** referral, prior authorization, or home health authorization with an end date: "You have until Feb 3, 2027 to use this referral." / "...to use this authorization."
+
+Once the date has passed, the tip says the window ended. Tips show on the tile, in the entry's detail, and in print. Add a row to `S.TIPS` (`js/schema.js`) for a new kind of tip.
+
 ### Date status
 
 Every tile on the Timeline, Upcoming, Next up, and condition pages has a small status icon for dates that depend on something else, such as a pending PET scan or radiology results. Click or tap the icon (or press Enter on it) to cycle the status without opening the entry:
@@ -255,7 +264,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
 | `tests/thumbs.test.py` | Playwright: server previews in Documents, entry attachments, and the 📎 gallery; the thumb endpoint; the pdf.js fallback with its IndexedDB cache |
 | `tests/ui-extras.test.py` | Playwright: every modal and drawer closes on an outside click (with the unsaved-changes guard), Clinical significance (collapsed bar, bottom panel, key-phrase jumps, iPad), ★/📎 icons, Quick preview, gallery, filter panel, description popover, Memo |
-| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), and Need your input (save, disappear, hidden when empty) |
+| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), Need your input (save, disappear, hidden when empty), and tips (appeal and use-by, none without an end date, detail, print) |
 | `tests/disruptions-mentions.test.py` | Playwright: Disruptions preset, Edit Disruption mode (gray, add, remove, persist, server check), the @ menu (hover, search, keyboard, Escape), saved links opening their records, 375px |
 
 The browser test needs Python Playwright with Chromium. `--screens` uses installed Google Chrome when it's present (`APPTS_BROWSER_CHANNEL=chrome`, temporary profile) because Playwright's headless shell can't render PDFs. Tests use temporary storage and never touch `storage/`.

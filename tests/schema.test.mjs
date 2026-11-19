@@ -309,3 +309,26 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   ok(Array.isArray(S.NEEDS_INPUT_RULES) && S.NEEDS_INPUT_RULES.length >= 1, 'rules are an extensible list');
   console.log('PASS: authorization periods, date status, Need your input.');
 }
+
+// ---- t79u: tips from the entry's own dates
+{
+  const doc = structuredClone(blank);
+  doc.conditions.push({ id: 'c1', name: 'Heel', status: 'active', color: '#336699' });
+  doc.tags.push({ id: 'tag-den', label: 'Denied', color: '#aa0000' });
+  const add = (id, typeId, values, extra = {}) => { const e = { id, conditionId: 'c1', typeId, title: id, values, tagIds: [], ...extra }; doc.entries.push(e); return e; };
+  const tip = (e, from = '2026-11-17') => S.tipsFor(doc, e, { from });
+  eq(tip(add('ref', 'letter', { letter_kind: 'Referral', status: 'Approved', issued: '2026-08-07', valid_until: '2027-02-03' })).map(t => t.text), ['You have until Feb 3, 2027 to use this referral.'], 'approved referral with a range: use-by tip');
+  eq(tip(add('pa', 'letter', { letter_kind: 'Prior authorization', status: 'Approved', valid_from: '2026-09-27', valid_until: '2027-03-26' }))[0].text, 'You have until Mar 26, 2027 to use this authorization.', 'approved prior authorization: use-by tip');
+  eq(tip(add('pa-noend', 'letter', { letter_kind: 'Prior authorization', status: 'Approved', issued: '2026-09-27' })), [], 'no end date: no tip (nothing invented)');
+  eq(tip(add('den', 'insurance_event', { date: '2026-11-01', event_kind: 'Denied', respond_by: '2026-12-31' }))[0].text, 'You have until Dec 31, 2026 to appeal.', 'insurance denial with Respond by: appeal tip');
+  eq(tip(add('den-noend', 'insurance_event', { date: '2026-11-01', event_kind: 'Denied' })), [], 'denial without an end date: no tip');
+  eq(tip(add('den-letter', 'letter', { letter_kind: 'Referral', status: 'Denied', issued: '2026-10-14', valid_until: '2027-01-12' }))[0].id, 'appeal-by', 'a denied letter with a range gets the appeal tip, not use-by');
+  eq(tip(add('hh', 'hh_auth', { start: '2026-11-07', end: '2026-12-07', status: 'Approved' }))[0].text, 'You have until Dec 7, 2026 to use this authorization and its visits.', 'home health authorization: use-by tip');
+  eq(tip(add('hh-den', 'hh_auth', { start: '2026-11-07', end: '2026-12-07', status: 'Denied' }))[0].id, 'appeal-by', 'denied home health authorization: appeal tip');
+  eq(tip(add('tagged', 'letter', { letter_kind: 'Other', status: 'Pending', issued: '2026-10-01', valid_until: '2026-12-01' }, { tagIds: ['tag-den'] }))[0].id, 'appeal-by', 'a Denied tag counts as a denial');
+  eq(tip(doc.entries.find(e => e.id === 'ref'), '2027-03-01')[0], { id: 'use-by', end: '2027-02-03', past: true, text: 'This referral ended Feb 3, 2027.' }, 'past the end: says it ended');
+  eq(tip(add('pending', 'letter', { letter_kind: 'Referral', status: 'Pending', issued: '2026-10-01', valid_until: '2026-12-01' })), [], 'pending: no tip');
+  eq(tip(add('visit', 'visit', { date: '2026-12-01' })), [], 'other entries: no tip');
+  ok(Array.isArray(S.TIPS) && S.TIPS.every(t => t.id && typeof t.applies === 'function' && typeof t.text === 'function'), 'tips are an extensible table');
+  console.log('PASS: tips.');
+}

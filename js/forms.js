@@ -8,7 +8,7 @@ import { pdfThumbHTML } from './pdfThumbs.js';
 import { uploadFile, documentFiles, fileURL, imageURL, DOCUMENT_ACCEPT } from './images.js';
 import { store, save, put, remove, notice } from './store.js';
 import { depIcon } from './dateStatus.js';
-import { esc, condOptionAttrs, openDialog, closeDialog, dialogHead, tagChip, tagsFor, conditionName, plural, relLabel, eventTime, hhPanel } from './ui.js';
+import { esc, condOptionAttrs, openDialog, closeDialog, dialogHead, tagChip, tagsFor, conditionName, plural, relLabel, eventTime, hhPanel, tipHTML } from './ui.js';
 
 // ---- tag picker: chips + type-ahead; Enter or "+ Create" makes a tag on the fly ----------
 export function tagPickerHTML(id) {
@@ -210,6 +210,7 @@ export function openEntryDetail(id) {
   const html = `${dialogHead(entry.title, `${type.singular} · ${conditionName(entry.conditionId)}`, typeBadge(type, 'lg'))}<div class="dialog-body">
     ${String(entry.highlight || '').trim() ? `<div class="key-hl" role="note"><span class="hl-star" aria-hidden="true">★</span><div><b>Key highlight</b><p>${esc(entry.highlight)}</p></div></div>` : ''}
     ${entry.typeId === S.HH.auth ? hhPanel(entry) : ''}
+    ${tipHTML(entry, { block: true })}
     ${rows ? `<dl class="values">${rows}</dl>` : '<p class="muted">No details filled in yet.</p>'}
     ${retired.length ? `<div class="retired"><h3>Kept from removed fields</h3><dl class="values">${retired.map(r => `<dt>${esc(r.field.label)}</dt><dd>${esc(S.displayValue(doc, r.field, r.value))}</dd>`).join('')}</dl></div>` : ''}
     ${tagsFor(entry).length ? `<p class="chips">${tagsFor(entry).map(tagChip).join('')}</p>` : ''}

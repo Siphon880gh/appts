@@ -31,6 +31,8 @@ doc = srv.api('data')[1]['doc']
 # Two letters that need dates: an approved referral with none, and one with only an end date.
 srv.api('ops', {'ops': [
     {'op': 'put', 'kind': 'entry', 'value': {'id': 'letter-nodates', 'conditionId': 'cond-knee', 'typeId': 'letter', 'title': 'Referral approved - imaging', 'values': {'letter_kind': 'Referral', 'status': 'Approved'}, 'tagIds': []}},
+    {'op': 'put', 'kind': 'entry', 'value': {'id': 'ins-denied', 'conditionId': 'cond-knee', 'typeId': 'insurance_event', 'title': 'MRI denied by insurance', 'values': {'date': '2026-11-10', 'event_kind': 'Denied', 'respond_by': '2027-01-09'}, 'tagIds': []}},
+    {'op': 'put', 'kind': 'entry', 'value': {'id': 'ins-denied-noend', 'conditionId': 'cond-knee', 'typeId': 'insurance_event', 'title': 'PT visits denied', 'values': {'date': '2026-11-11', 'event_kind': 'Denied'}, 'tagIds': []}},
     {'op': 'put', 'kind': 'entry', 'value': {'id': 'letter-endonly', 'conditionId': 'cond-knee', 'typeId': 'letter', 'title': 'Authorization - PET scan', 'values': {'letter_kind': 'Prior authorization', 'status': 'Pending', 'valid_until': '2027-01-15'}, 'tagIds': []}},
 ]})
 import datetime
@@ -100,6 +102,20 @@ try:
         ok(pg.locator('.needs-input').count() == 0, 'hidden when nothing is missing')
         go(pg, '#/c/cond-knee'); pg.wait_for_selector('.type-section')
 
+        # ---- t79u: tips from the entry's own dates
+        tip = pg.locator('.entry-row[data-id="letter-pt-ref"] .entry-tip')
+        ok(tip.count() == 1 and tip.text_content().strip() == f'Tip: You have until {UNTIL} to use this referral.', f'approved referral tile: "You have until {UNTIL} to use this referral." ({tip.inner_text() if tip.count() else None})')
+        dt = pg.locator('.entry-row[data-id="ins-denied"] .entry-tip')
+        ok(dt.count() == 1 and dt.text_content().strip() == 'Tip: You have until Jan 9, 2027 to appeal.', 'insurance denial with Respond by: "You have until Jan 9, 2027 to appeal."')
+        ok(pg.locator('.entry-row[data-id="ins-denied-noend"] .entry-tip').count() == 0 and pg.locator('.entry-row[data-id="letter-nodates"] .entry-tip').count() == 0, 'no end date: no tip')
+        ok('to appeal' in (pg.locator('.entry-row[data-id="ins-denied"]').get_attribute('aria-label') or pg.locator('.entry-row[data-id="ins-denied"]').inner_text()), 'tip is read with the tile')
+        pg.locator('.entry-row[data-id="ins-denied"]').scroll_into_view_if_needed(); shot(pg.locator('.entry-row[data-id="ins-denied"]'), 'tip-appeal.png'); shot(pg.locator('.entry-row[data-id="letter-pt-ref"]'), 'tip-use-by.png')
+        pg.locator('.entry-row[data-id="ins-denied"] strong').click(); pg.wait_for_selector('dialog[open] .entry-tip.block')
+        ok('You have until Jan 9, 2027 to appeal.' in pg.locator('dialog[open] .entry-tip').inner_text(), 'the entry detail shows the tip')
+        shot(pg.locator('dialog[open]'), 'tip-in-detail.png')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+        pg.emulate_media(media='print'); pg.wait_for_timeout(150)
+        ok(pg.locator('.entry-row[data-id="ins-denied"] .entry-tip').is_visible(), 'print shows tips'); pg.emulate_media(media='screen')
         # ---- Feature 2: date status
         row = lambda: pg.locator('.entry-row[data-id="visit-knee-follow"]')
         dep = lambda: row().locator('.dep')

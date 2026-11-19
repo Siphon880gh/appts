@@ -465,3 +465,29 @@ export function needsInput(doc, { conditionId = '' } = {}) {
   }
   return out;
 }
+
+// ---- Tips (t79u): short reminders computed from the entry's own dates only. Add rows to extend. ----
+// A tip needs an end date already on the record; with no end date there is no tip (nothing guessed).
+const valueOf = (entry, id) => String(entry?.values?.[id] ?? '');
+const hasTag = (doc, entry, re) => (entry.tagIds || []).some(id => re.test(doc.tags?.find(t => t.id === id)?.label || ''));
+/** The end of an entry's own window: an authorization period's end, or an insurance event's "Respond by". */
+export function tipWindow(doc, type, entry) {
+  const span = spanFor(type, entry);
+  if (span?.end) return { start: span.start, end: span.end };
+  if (type?.id === 'insurance_event' && DATE_RE.test(valueOf(entry, 'respond_by'))) return { start: valueOf(entry, 'date'), end: valueOf(entry, 'respond_by') };
+  return null;
+}
+export const TIPS = [
+  { id: 'appeal-by', // denied by insurance
+    applies: (doc, type, entry) => /denied/i.test(valueOf(entry, 'status')) || /denied/i.test(valueOf(entry, 'event_kind')) || hasTag(doc, entry, /denied|denial/i),
+    text: (end, past) => past ? `The window to appeal ended ${formatDate(end)}.` : `You have until ${formatDate(end)} to appeal.` },
+  { id: 'use-by', // an approved authorization or referral
+    applies: (doc, type, entry) => (type.id === 'hh_auth' || ['referral', 'prior authorization'].includes(valueOf(entry, 'letter_kind').toLowerCase())) && /approved|active/i.test(valueOf(entry, 'status')) && !/denied/i.test(valueOf(entry, 'status')),
+    text: (end, past, type, entry) => { const what = valueOf(entry, 'letter_kind').toLowerCase() === 'referral' ? 'referral' : type.id === 'hh_auth' ? 'authorization and its visits' : 'authorization'; return past ? `This ${what.split(' ')[0]} ended ${formatDate(end)}.` : `You have until ${formatDate(end)} to use this ${what}.`; } },
+];
+export function tipsFor(doc, entry, { from = today() } = {}) {
+  const type = typeById(doc, entry?.typeId); if (!type) return [];
+  const w = tipWindow(doc, type, entry); if (!w) return [];
+  const t = TIPS.find(r => r.applies(doc, type, entry)); // the first matching rule wins
+  return t ? [{ id: t.id, end: w.end, past: w.end < from, text: t.text(w.end, w.end < from, type, entry) }] : [];
+}

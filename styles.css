@@ -589,3 +589,9 @@ html.cs-open body{padding-bottom:44vh}
   .dep-label{max-width:none!important;opacity:1!important;margin-left:4px}
   .dep-none,.dep-info,.dep-pop,.needs-input{display:none!important}
 }
+/* ---- Tips (t79u): subtle, factual reminders from the entry's own dates ---- */
+.entry-tip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-style:italic;color:#4b5563;flex-basis:100%}
+.entry-tip svg{flex:none;color:#a15c00}
+.entry-tip.past{color:var(--muted)}.entry-tip.past svg{color:var(--muted)}
+.entry-tip.block{display:flex;margin:0 0 12px;padding:8px 12px;background:#fffbea;border-left:3px solid #e2b400;font-size:13px;font-style:normal;color:var(--ink)}
+@media print{.entry-tip{color:#000!important}}
