@@ -64,7 +64,7 @@ Open a record to see its details. Each record shows its link fields (for example
 | --- | --- |
 | Doctors & specialists | Name, specialty, role, clinic, contact |
 | Visits | Date and time, kind (In person, **Lab work**, Imaging, Telehealth, Phone, Urgent / ER, Procedure), doctor (optional for lab work), follow-up |
-| Authorization & referral letters | Kind, status, reference number, valid until |
+| Authorization & referral letters | Kind, status, issued, valid from, valid until, reference number |
 | Insurance appeals & coordination | Insurer, reference number, deadline, linked letter |
 | Medical supplies | Supplier, quantity, status, reorder by |
 | Care | Routine, who does it, next due |
@@ -95,6 +95,33 @@ Home health nurses often stop coming while insurance reviews the next 5 to 7 vis
 ![Home health authorization with 2 of 5 visits left and a low-visits warning](docs/screenshots/home-health.png)
 
 Existing accounts get the three types automatically (document version 3, appended after your own types, backed up first, records untouched). `php tools/migrate-dry-run.php <account>` shows what would change, using a temp copy.
+
+### Authorization periods
+
+An authorization or referral shows at the **start** of the period it covers, not at its expiry: the date reads **–Nov 4**. The hyphen is a button (click, tap, Enter, or Space): it expands the row to the whole range, **Nov 4 – Feb 4, 2027**, with an *Active · N days left* / *Not started* / *Ended* badge and the related dates (the letter's other dates, the visit it covers, home health visits that use it). Click it again to collapse back to the start date. It stays open while you move around the app.
+
+The period runs from **Valid from** to **Valid until** on a letter (from **Start** to **End** on a home health authorization). When a letter has no Valid from, the row starts at its recorded **Issued** date and says *from Issued*; nothing is written to the record. Upcoming and Next up still list *Valid until* as its own deadline. Printing shows every range in full.
+
+Letters gained the optional **Valid from** date with document version 4 (added right after Issued in built-in letter types; backed up first, records untouched, a field you removed stays removed).
+
+### Need your input
+
+When an approved referral or prior authorization (or a home health authorization) is missing its start or end date, the condition page lists it under **Need your input**, near the top. Each item names the record and the missing date (with the Issued date as a hint, never prefilled). Enter the date and choose **Save**: it saves like any other edit (Offline mode included) and the item disappears. The section is hidden when nothing is missing. New kinds of missing-information checks are added as rules in `S.NEEDS_INPUT_RULES` (`js/schema.js`).
+
+### Date status
+
+Every tile on the Timeline, Upcoming, Next up, and condition pages has a small status icon for dates that depend on something else, such as a pending PET scan or radiology results. Click or tap the icon (or press Enter on it) to cycle the status without opening the entry:
+
+| Icon | Status | Meaning |
+| --- | --- | --- |
+| dashed circle | None | The date is set; nothing is waiting. |
+| ↗ blue | Will communicate to | Some clinics ask to be notified as soon as an imaging order (such as a PET scan or radiology) is authorized and scheduled so they can book the subsequent follow-up visit in advance. You let them know. |
+| ↙ teal | Will communicate from | The clinic will contact you once they have the results or the scheduling. |
+| ? amber square | Uncertain | The date may change. |
+| hourglass purple | Pending | Waiting on results or an authorization. |
+| ⊘ red | Blocked | Can't go ahead until something it depends on clears. |
+
+The label shows while you hover the tile or after a tap and eases closed otherwise (no animation with reduced motion). The **(i)** beside it explains every status. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
 
 ## Timeline and Upcoming
 
@@ -228,6 +255,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
 | `tests/thumbs.test.py` | Playwright: server previews in Documents, entry attachments, and the 📎 gallery; the thumb endpoint; the pdf.js fallback with its IndexedDB cache |
 | `tests/ui-extras.test.py` | Playwright: every modal and drawer closes on an outside click (with the unsaved-changes guard), Clinical significance (collapsed bar, bottom panel, key-phrase jumps, iPad), ★/📎 icons, Quick preview, gallery, filter panel, description popover, Memo |
+| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), and Need your input (save, disappear, hidden when empty) |
 | `tests/disruptions-mentions.test.py` | Playwright: Disruptions preset, Edit Disruption mode (gray, add, remove, persist, server check), the @ menu (hover, search, keyboard, Escape), saved links opening their records, 375px |
 
 The browser test needs Python Playwright with Chromium. `--screens` uses installed Google Chrome when it's present (`APPTS_BROWSER_CHANNEL=chrome`, temporary profile) because Playwright's headless shell can't render PDFs. Tests use temporary storage and never touch `storage/`.
@@ -239,7 +267,7 @@ The browser test needs Python Playwright with Chromium. `--screens` uses install
 - `includes/storage.php`, `includes/uploads.php`, `includes/sanitize.php`: guarded storage, upload validation, and the HTML allowlist.
 - `includes/domain.php`, `includes/seed-types.json`, `includes/demo-seed.php`: types, validation, operations, and synthetic demo data.
 - `includes/auth.php`, `includes/accounts.php`, `tools/set-password.php`: accounts.
-- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`.
+- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`, `js/dateStatus.js` (authorization periods and date status on tiles).
 - `tools/intake.php`, `.agents/skills/log-health-update/SKILL.md`: the AI intake helper and skill. `tools/migrate-dry-run.php`: preview a document migration on a copy.
 - `sw.php` + `includes/sw.js`, `manifest.php`, `assets/`, `includes/version.php`, `includes/offline.php`, `js/offline.js`, `js/outbox.js`, `js/merge.js`: Offline mode (see `docs/OFFLINE_MODE.md`).
 - `docs/`: epics, milestones, prompts, implementation notes, and the gauntlet contract and state.
