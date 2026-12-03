@@ -185,7 +185,7 @@
     var ROLES = { primary: 'Primary', complete: 'Complete \u00b7 add more', supplementary: 'Supplementary' };
     var role = ROLES.hasOwnProperty(cfg.role) ? cfg.role : '';
     var pid = 'hai-panel-' + appId.replace(/[^a-z0-9_-]/gi, '-');
-    // data-chat-steps: a second AI method (in-app prompt builder + ChatGPT/Claude) gets its own tab, explanation only
+    // data-chat-steps: a second AI method (in-app prompt builder + ChatGPT (Web), Claude (Web), the ChatGPT or Claude app, or your harness) gets its own tab, explanation only
     var chatSteps = (cfg.chatSteps || '').split(' | ').map(function (t) { return t.trim(); }).filter(Boolean);
     var tabs = chatSteps.length > 0;
     var roleText = role === 'primary' ? 'This is where the app\u2019s main content comes from: ' + rich(cfg.input || '') + '.'
@@ -198,7 +198,7 @@
         return '<button type="button" class="hai-tab" role="tab" id="' + pid + '-tab-' + t[0] + '" aria-selected="false" aria-controls="' + pid + '-tp-' + t[0] + '" tabindex="-1" data-hai-tab="' + t[0] + '">' + esc(t[1]) + '</button>';
       }).join('') + '</div>' : '';
     var chatHtml = tabs ? '<div class="hai-tabpanel" role="tabpanel" id="' + pid + '-tp-chat" aria-labelledby="' + pid + '-tab-chat" data-hai-tabpanel="chat" hidden>' +
-      '<p>' + esc(appName) + ' has no built-in AI, which keeps it free. Its prompt builder writes the prompt, and you run it in the AI chat you already have (ChatGPT or Claude) with your own tokens. No folder needed:</p>' +
+      '<p>' + esc(appName) + ' has no built-in AI, which keeps it free. Its prompt builder writes the prompt, and you run it in the AI chat you already have (ChatGPT or Claude, on the web or in their apps) or in your own harness, with your own tokens. No folder needed:</p>' +
       '<ol>' + chatSteps.map(function (t) { return '<li>' + rich(t) + '</li>'; }).join('') + '</ol></div>' : '';
     var chev = '<svg class="hai-acc__chev" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
