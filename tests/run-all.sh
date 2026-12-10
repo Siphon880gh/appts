@@ -22,6 +22,7 @@ if [ -x "$PHP74" ]; then
   echo "ok - all PHP files lint clean on $("$PHP74" -r 'echo PHP_VERSION;')"
   step "storage (7.4)" 1 "$PHP74" tests/storage.test.php
   step ".env (7.4)" 1 "$PHP74" tests/env.test.php
+  step "Google Calendar (7.4)" 1 "$PHP74" tests/google_calendar.test.php
   step "intake CLI (7.4)" 1 env APPTS_PHP="$PHP74" "$PHP74" tests/intake.test.php
   step "PDF thumbnails (7.4)" 1 "$PHP74" tests/thumbs.test.php
 else
@@ -30,6 +31,7 @@ fi
 step storage 1 "$PHP" tests/storage.test.php
 step "intake CLI" 1 env APPTS_PHP="$PHP" "$PHP" tests/intake.test.php
 step ".env" 1 "$PHP" tests/env.test.php
+step "Google Calendar" 1 "$PHP" tests/google_calendar.test.php
 step "PDF thumbnails" 1 "$PHP" tests/thumbs.test.php
 step schema 3 node tests/schema.test.mjs
 step merge 1 node tests/merge.test.mjs

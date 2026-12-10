@@ -204,6 +204,27 @@ try:
     ok(mc.api('ops', {'ops': [{'op': 'put', 'kind': 'entry', 'value': {**got['hh-e'], 'notes': {'html': chip}}}]})[0] == 200, 'note with an @mention saved (G56)')
     html = next(e for e in mc.api('data')[1]['doc']['entries'] if e['id'] == 'hh-e')['notes']['html']
     ok(html == '<p>See <span class="mention" data-mention="entry" data-ref="hh-v" contenteditable="false">@Visit</span></p>', 'the server stores the chip as an id reference without handlers (G56)')
+    # Google Calendar: Client ID/secret in the UI (not .env), OAuth connect, per-account tokens
+    ok(anon.api('google-status')[0] == 401, 'google-status requires sign-in')
+    st, gs = mc.api('google-status')
+    ok(st == 200 and gs['configured'] is False and 'clientSecret' not in gs, 'google-status is empty before setup and never has the secret')
+    ok(mc.api('google-connect')[0] == 400, 'connect without Client ID and secret is refused')
+    ok(mc.api('google-config', {'clientId': 'not-a-client', 'clientSecret': 'GOCSPX-aaaaaaaa'})[0] == 400, 'bad Client ID refused')
+    gid = '1234567890-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com'
+    st, saved = mc.api('google-config', {'clientId': gid, 'clientSecret': 'GOCSPX-testsecretvalue'})
+    ok(st == 200 and saved['configured'] is True and saved['hasSecret'] is True and 'clientSecret' not in saved, 'Client ID and secret saved from the API')
+    st, gs = mc.api('google-status')
+    ok(st == 200 and gs['configured'] and gs['clientId'] == gid and 'google-callback' in gs['redirectUri'] and gs['connected'] is False, 'status shows the redirect URL and not connected')
+    st, body, hdr = mc.raw('api.php?action=google-connect', follow=False)
+    loc = hdr.get('Location') or hdr.get('location') or ''
+    ok(st == 302 and loc.startswith('https://accounts.google.com/o/oauth2/v2/auth'), f'connect redirects to Google OAuth ({st} {loc[:80]})')
+    ok(mc.api('google-sync', {'items': [{'key': 'e1:date', 'title': 'Visit', 'date': '2026-12-15'}]})[0] == 400, 'sync without a connected Google account is refused')
+    ok(mc.api('google-disconnect', {})[0] == 200, 'disconnect succeeds even when not connected')
+    oauth_file = storage / 'data' / 'google-oauth.json.php'
+    ok(oauth_file.is_file() and oauth_file.read_bytes().startswith(b'<?php http_response_code(404);'), 'oauth credentials file is guarded')
+    st, raw, _ = anon.raw(str(oauth_file.relative_to(ROOT)))
+    ok(st == 404 and b'GOCSPX' not in raw and gid.encode() not in raw, 'oauth credentials file is not served')
+
     # Only hashes on disk / in git
     # Account records hold only bcrypt hashes; the demo password literal exists only in the public demo UI module.
     accounts = (ROOT / 'includes/accounts.php').read_text()

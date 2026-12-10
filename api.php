@@ -5,6 +5,7 @@ require_once __DIR__ . '/includes/domain.php';
 require_once __DIR__ . '/includes/demo-seed.php';
 require_once __DIR__ . '/includes/uploads.php';
 require_once __DIR__ . '/includes/offline.php';
+require_once __DIR__ . '/includes/google_calendar.php';
 
 if (!ini_get('date.timezone')) date_default_timezone_set('America/Los_Angeles');
 header('X-Content-Type-Options: nosniff');
@@ -45,7 +46,7 @@ try {
     $action = (string) ($_GET['action'] ?? '');
     if ($action === '' && isset($_GET['thumb'])) { $action = 'thumb'; $_GET['id'] = (string) $_GET['thumb']; } // api.php?thumb=<id>
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    // Writes must be POST with the custom header (blocks cross-site form posts); cookie is SameSite=Strict too.
+    // Writes must be POST with the custom header (blocks cross-site form posts); cookie is SameSite=Lax.
     if ($method === 'POST' && ($_SERVER['HTTP_X_APPTS'] ?? '') !== '1') reply(['error' => 'Missing request header.'], 403);
 
     // The one request Offline mode lets through to the network: is there a newer version of the app?
@@ -63,10 +64,40 @@ try {
     }
     if ($action === 'logout' && $method === 'POST') { logout(); reply(['ok' => true]); }
 
+    // OAuth starts/finishes as a top-level GET (Google's redirect), so the session stays open for the CSRF state.
+    if ($action === 'google-connect' && $method === 'GET') {
+        $account = current_account();
+        if (!$account) reply(['error' => 'Please sign in again.'], 401);
+        google_start_connect($account['username']);
+    }
+    if ($action === 'google-callback' && $method === 'GET') {
+        google_finish_connect();
+    }
+
     $account = current_account();
     session_write_close();
     if (!$account) reply(['error' => 'Please sign in again.'], 401);
     $user = $account['username'];
+
+    if ($action === 'google-status' && $method === 'GET') reply(google_status($user));
+    if ($action === 'google-config' && $method === 'POST') {
+        $body = json_body();
+        reply(google_save_app_config((string) ($body['clientId'] ?? ''), (string) ($body['clientSecret'] ?? '')));
+    }
+    if ($action === 'google-calendar' && $method === 'POST') {
+        $body = json_body();
+        reply(['calendar' => google_pick_calendar($user, (string) ($body['calendarId'] ?? ''))]);
+    }
+    if ($action === 'google-sync' && $method === 'POST') {
+        $body = json_body();
+        $items = $body['items'] ?? null;
+        if (!is_array($items)) reply(['error' => 'Send the upcoming items to sync.'], 400);
+        reply(google_sync_items($user, $items));
+    }
+    if ($action === 'google-disconnect' && $method === 'POST') {
+        google_disconnect($user);
+        reply(['ok' => true]);
+    }
 
     if ($action === 'data' && $method === 'GET') reply(['doc' => load_doc($account), 'account' => $account]);
     // What Offline mode saves for this account only: shell, views, data, and this account's uploads.

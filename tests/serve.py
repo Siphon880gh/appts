@@ -40,10 +40,17 @@ class Client:
     def __init__(self, server):
         self.server = server
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    def raw(self, path, method='GET', data=None, headers=None):
+    def raw(self, path, method='GET', data=None, headers=None, follow=True):
         req = urllib.request.Request(self.server.url(path), data=data, method=method, headers=headers or {})
+        opener = self.opener
+        if not follow:
+            class StopRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+            jar = next((h.cookiejar for h in self.opener.handlers if isinstance(h, urllib.request.HTTPCookieProcessor)), http.cookiejar.CookieJar())
+            opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar), StopRedirect())
         try:
-            with self.opener.open(req, timeout=20) as r: return r.status, r.read(), dict(r.headers)
+            with opener.open(req, timeout=20) as r: return r.status, r.read(), dict(r.headers)
         except urllib.error.HTTPError as e: return e.code, e.read(), dict(e.headers)
     def api(self, action, body=None, method=None, header=True):
         method = method or ('POST' if body is not None else 'GET')
