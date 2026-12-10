@@ -1,4 +1,4 @@
-// Thin client for api.php. Session cookie is HttpOnly + SameSite=Strict; writes add X-Appts.
+// Thin client for api.php. Session cookie is HttpOnly + SameSite=Lax; writes add X-Appts.
 export class AuthError extends Error {}
 export async function api(action, { body, method, form } = {}) {
   const init = { method: method || (body || form ? 'POST' : 'GET'), credentials: 'same-origin', headers: { 'X-Appts': '1' } };

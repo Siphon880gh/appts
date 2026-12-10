@@ -37,7 +37,7 @@ Both accounts start with the demo password shown on the sign-in screen. **Change
 php tools/set-password.php wf     # prompts without echo; stores only a password_hash()
 ```
 
-Only `password_hash()` values are stored (in `includes/accounts.php`, overridden by `storage/accounts.json.php`). Sessions use an HttpOnly, SameSite=Strict cookie, and every write needs a same-origin `X-Appts` header.
+Only `password_hash()` values are stored (in `includes/accounts.php`, overridden by `storage/accounts.json.php`). Sessions use an HttpOnly, SameSite=Lax cookie, and every write needs a same-origin `X-Appts` header.
 
 ![Sign-in screen with the demo credentials row](docs/screenshots/sign-in.png)
 

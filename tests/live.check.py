@@ -46,7 +46,7 @@ demo = Client(Remote())
 st, body, h = demo.raw('api.php?action=login', 'POST', json.dumps({'username': 'demo', 'password': pw}).encode(), {'Content-Type': 'application/json', 'X-Appts': '1'})
 cookie = h.get('Set-Cookie', '')
 ok(st == 200, 'demo signs in')
-ok(f'path={PATH}' in cookie and 'HttpOnly' in cookie and 'SameSite=Strict' in cookie, f'session cookie scoped to {PATH}, HttpOnly, SameSite=Strict')
+ok(f'path={PATH}' in cookie and 'HttpOnly' in cookie and 'SameSite=Lax' in cookie, f'session cookie scoped to {PATH}, HttpOnly, SameSite=Lax')
 # Reset the demo (synthetic data only) so it carries the current sample story, home health included.
 st, data = demo.api('reset-demo', {})
 ok(st == 200 and data['doc']['version'] == doc_version and any(e['typeId'] == 'hh_auth' for e in data['doc']['entries']), 'demo reset to the current sample data (home health story included)')

@@ -18,7 +18,8 @@ function start_session(): void {
     if (session_status() === PHP_SESSION_ACTIVE) return;
     $path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
     session_name('APPTSSESS');
-    session_set_cookie_params(['lifetime' => 0, 'path' => $path, 'httponly' => true, 'samesite' => 'Strict', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    // Lax so Google's OAuth redirect (a top-level GET) still sends the session; POSTs stay CSRF-protected by X-Appts.
+    session_set_cookie_params(['lifetime' => 0, 'path' => $path, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     ini_set('session.use_strict_mode', '1');
     session_start();
 }
