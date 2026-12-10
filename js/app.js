@@ -16,6 +16,7 @@ import { renderTypes, openTypeEditor } from './typesPage.js';
 import * as offline from './offline.js';
 import { moreMenuHTML, fitHeader } from './moreMenu.js';
 import { queueing, withPending } from './outbox.js';
+import { googleCalendarHTML, bindGoogleCalendar } from './googleCalendar.js';
 
 const app = document.querySelector('#app');
 const ui = {
@@ -80,17 +81,18 @@ function renderOverview() {
     const hits = S.filterEntries(doc, { query: q });
     body = `<h2>${plural(hits.length, 'match', 'matches')} for “${esc(q)}”</h2><ul class="entry-list">${hits.map(entryRow).join('') || '<li class="muted" style="padding:14px 0">Nothing matches. Try a doctor, a reference number, or a word from your notes.</li>'}</ul>`;
   } else if (!conds.length) {
-    body = `<div class="empty"><h2>Start with a condition</h2><p class="muted">Add a diagnosis you're being seen for, like “Left knee osteoarthritis”. Then add its doctors, visits, referrals, appeals, supplies, care, treatments, and documents under it.</p><button class="primary" type="button" data-action="add-condition">+ Add your first condition</button></div>`;
+    body = `${googleCalendarHTML()}<div class="empty"><h2>Start with a condition</h2><p class="muted">Add a diagnosis you're being seen for, like “Left knee osteoarthritis”. Then add its doctors, visits, referrals, appeals, supplies, care, treatments, and documents under it.</p><button class="primary" type="button" data-action="add-condition">+ Add your first condition</button></div>`;
   } else {
     const hh = S.homeHealthAuths(doc);
     const hhHTML = hh.length ? `<section class="hh-overview" aria-labelledby="hh-h"><h2 id="hh-h">Home health visits</h2><div class="hh-grid">${hh.map(a => hhPanel(a.entry, { compact: true })).join('')}</div></section>` : '';
-    body = `${hhHTML}${next.length ? `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Next up across your conditions</h2><ul class="event-list">${next.map(ev => eventRow(ev)).join('')}</ul><p class="fine" style="margin:10px 0 0"><a href="#/upcoming">See everything upcoming →</a></p></section>` : ''}
+    body = `${googleCalendarHTML()}${hhHTML}${next.length ? `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Next up across your conditions</h2><ul class="event-list">${next.map(ev => eventRow(ev)).join('')}</ul><p class="fine" style="margin:10px 0 0"><a href="#/upcoming">See everything upcoming →</a></p></section>` : ''}
       <div class="section-heading"><h2>Your conditions</h2><span class="muted">${plural(conds.length, 'active condition')}</span></div><div class="condition-grid">${conds.map(conditionCard).join('')}</div>
       ${others.length ? `<p class="fine" style="margin-top:20px">Archived: ${others.map(c => `<a href="#/c/${esc(c.id)}">${condNameHTML(c)}</a>`).join(', ')}</p>` : ''}`;
   }
   app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">Your care, by condition</p><h1>Every condition. Every visit. One clear record.</h1><p class="muted tagline"><b>Appointments and insurance getting out of hand?</b> Appts keeps the appointments, insurance, and progress for each condition in one place.</p></div><div class="actions"><button class="primary" type="button" data-action="add-condition">+ Add condition</button></div></div>
     <div style="margin:0 0 26px">${searchBox('overview-search', q, 'Search all records', 'Search doctors, visits, reference numbers, notes…')}</div><div id="overview-body">${body}</div>`;
   bindSearch('overview-search', v => { ui.overviewQuery = v; });
+  if (!q.trim()) bindGoogleCalendar();
 }
 
 // ---- condition workspace --------------------------------------------------------------
