@@ -348,13 +348,63 @@ function google_finish_connect(): void {
         'accessToken' => (string) $json['access_token'],
         'expiresAt' => time() + (int) ($json['expires_in'] ?? 3600),
         'email' => $email,
+    ] + google_carry_calendar_prefs($prev));
+    header('Location: ' . $home . '?gcal=1#/');
+    exit;
+}
+
+/** Calendar choice kept across a reconnect. Secondary calendars are display-only. */
+function google_carry_calendar_prefs(array $prev): array {
+    return [
         'calendarId' => (string) ($prev['calendarId'] ?? ''),
         'calendarName' => (string) ($prev['calendarName'] ?? ''),
         'events' => is_array($prev['events'] ?? null) ? $prev['events'] : [],
         'lastSync' => $prev['lastSync'] ?? null,
-    ]);
-    header('Location: ' . $home . '?gcal=1#/');
-    exit;
+        'secondaryCalendars' => google_secondary_ids($prev),
+    ];
+}
+
+function google_hex_color($value, string $fallback): string {
+    $s = is_string($value) ? strtolower(trim($value)) : '';
+    return preg_match('/^#[0-9a-f]{6}$/', $s) ? $s : $fallback;
+}
+
+function google_ink_for(string $hex): string {
+    $r = hexdec(substr($hex, 1, 2));
+    $g = hexdec(substr($hex, 3, 2));
+    $b = hexdec(substr($hex, 5, 2));
+    $luma = (0.299 * $r + 0.587 * $g + 0.114 * $b) / 255;
+    return $luma > 0.62 ? '#202124' : '#ffffff';
+}
+
+/** @return list<string> */
+function google_secondary_ids(array $state): array {
+    $raw = $state['secondaryCalendars'] ?? [];
+    if (!is_array($raw)) return [];
+    $out = [];
+    foreach ($raw as $id) {
+        if (!is_string($id)) continue;
+        $id = trim($id);
+        if ($id === '' || strlen($id) > 256 || isset($out[$id])) continue;
+        $out[$id] = $id;
+    }
+    return array_values($out);
+}
+
+/** Drop secondaries that are the receiving calendar or no longer on this account. */
+function google_reconcile_secondaries(string $account, array $known): array {
+    $state = google_account_state($account);
+    $primary = (string) ($state['calendarId'] ?? '');
+    $kept = [];
+    foreach (google_secondary_ids($state) as $id) {
+        if ($id === $primary || !isset($known[$id])) continue;
+        $kept[] = $id;
+    }
+    if ($kept !== google_secondary_ids($state)) {
+        $state['secondaryCalendars'] = $kept;
+        google_save_account_state($account, $state);
+    }
+    return $kept;
 }
 
 function google_list_calendars(string $account): array {
@@ -363,10 +413,13 @@ function google_list_calendars(string $account): array {
     $out = [];
     foreach ($res['json']['items'] ?? [] as $cal) {
         if (!is_array($cal) || empty($cal['id'])) continue;
+        $color = google_hex_color($cal['backgroundColor'] ?? '', '#039be5');
         $out[] = [
             'id' => (string) $cal['id'],
             'name' => (string) ($cal['summary'] ?? $cal['id']),
             'primary' => !empty($cal['primary']),
+            'color' => $color,
+            'ink' => google_ink_for($color),
         ];
     }
     return $out;
@@ -417,8 +470,46 @@ function google_pick_calendar(string $account, string $calendarId): array {
     if (($state['calendarId'] ?? '') !== $calendarId) $state['events'] = [];
     $state['calendarId'] = $picked['id'];
     $state['calendarName'] = $picked['name'];
+    $state['secondaryCalendars'] = array_values(array_filter(
+        google_secondary_ids($state),
+        fn($id) => $id !== $picked['id']
+    ));
     google_save_account_state($account, $state);
     return $picked;
+}
+
+function google_add_secondary(string $account, string $calendarId): array {
+    $calendarId = trim($calendarId);
+    if ($calendarId === '' || strlen($calendarId) > 256) throw new InvalidArgumentException('Choose a calendar.');
+    $calendars = google_list_calendars($account);
+    $found = null;
+    foreach ($calendars as $cal) if ($cal['id'] === $calendarId) { $found = $cal; break; }
+    if (!$found) throw new InvalidArgumentException('That calendar is not in your Google account.');
+    $state = google_account_state($account);
+    if (!google_connected($state)) throw new InvalidArgumentException('Connect Google Calendar first.');
+    if (($state['calendarId'] ?? '') === '') throw new InvalidArgumentException('Pick the calendar that receives Upcoming dates first.');
+    if (($state['calendarId'] ?? '') === $calendarId) throw new InvalidArgumentException('That calendar already receives Upcoming dates.');
+    $ids = google_secondary_ids($state);
+    if (in_array($calendarId, $ids, true)) throw new InvalidArgumentException('That calendar is already shown.');
+    $ids[] = $calendarId;
+    $state['secondaryCalendars'] = $ids;
+    google_save_account_state($account, $state);
+    return [
+        'id' => $found['id'],
+        'name' => $found['name'],
+        'color' => $found['color'],
+        'ink' => $found['ink'],
+    ];
+}
+
+function google_remove_secondary(string $account, string $calendarId): void {
+    $calendarId = trim($calendarId);
+    $state = google_account_state($account);
+    $state['secondaryCalendars'] = array_values(array_filter(
+        google_secondary_ids($state),
+        fn($id) => $id !== $calendarId
+    ));
+    google_save_account_state($account, $state);
 }
 
 function google_disconnect(string $account): void {
@@ -427,6 +518,7 @@ function google_disconnect(string $account): void {
 }
 
 function google_sync_items(string $account, array $items): array {
+    // Writes only the calendar that receives Upcoming dates. Secondary calendars are never changed.
     $state = google_account_state($account);
     $calendarId = (string) ($state['calendarId'] ?? '');
     if ($calendarId === '') throw new InvalidArgumentException('Pick a Google Calendar first.');
@@ -469,20 +561,64 @@ function google_status(string $account): array {
         'calendarName' => (string) ($state['calendarName'] ?? ''),
         'lastSync' => $state['lastSync'] ?? null,
         'calendars' => [],
+        'secondaryCalendars' => [],
         'events' => [],
         'error' => '',
     ];
     if (!$out['connected'] || !$out['configured']) return $out;
     try {
         $out['calendars'] = google_list_calendars($account);
-        if ($out['calendarId'] !== '') $out['events'] = google_list_events($account, $out['calendarId']);
     } catch (InvalidArgumentException $e) {
-        $out['error'] = $e->getMessage();
-        if (strpos($e->getMessage(), 'Connect again') !== false) {
-            $out['connected'] = false;
-            $out['calendars'] = [];
-            $out['events'] = [];
+        return google_status_failed($out, $e);
+    }
+    $known = [];
+    foreach ($out['calendars'] as $cal) $known[$cal['id']] = $cal;
+    foreach (google_reconcile_secondaries($account, $known) as $id) {
+        $cal = $known[$id];
+        $out['secondaryCalendars'][] = [
+            'id' => $cal['id'],
+            'name' => $cal['name'],
+            'color' => $cal['color'],
+            'ink' => $cal['ink'],
+            'error' => '',
+        ];
+    }
+    if ($out['calendarId'] !== '') {
+        try {
+            foreach (google_list_events($account, $out['calendarId']) as $ev) {
+                $ev['secondary'] = false;
+                $ev['calendarId'] = $out['calendarId'];
+                $ev['calendarName'] = $out['calendarName'];
+                $out['events'][] = $ev;
+            }
+        } catch (InvalidArgumentException $e) {
+            return google_status_failed($out, $e);
         }
+    }
+    foreach ($out['secondaryCalendars'] as $i => $sec) {
+        try {
+            foreach (google_list_events($account, $sec['id']) as $ev) {
+                $ev['secondary'] = true;
+                $ev['calendarId'] = $sec['id'];
+                $ev['calendarName'] = $sec['name'];
+                $ev['color'] = $sec['color'];
+                $ev['ink'] = $sec['ink'];
+                $out['events'][] = $ev;
+            }
+        } catch (InvalidArgumentException $e) {
+            $out['secondaryCalendars'][$i]['error'] = $e->getMessage();
+        }
+    }
+    return $out;
+}
+
+function google_status_failed(array $out, InvalidArgumentException $e): array {
+    $out['error'] = $e->getMessage();
+    if (strpos($e->getMessage(), 'Connect again') !== false) {
+        $out['connected'] = false;
+        $out['calendars'] = [];
+        $out['secondaryCalendars'] = [];
+        $out['events'] = [];
     }
     return $out;
 }

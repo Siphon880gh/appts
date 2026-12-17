@@ -1,11 +1,12 @@
 // Google Calendar on the overview: two-week grid in a Google Calendar frame.
 // OAuth Client ID/secret live in the gear. Send writes this app's Upcoming dates
-// onto Google Calendar (it does not import Google events). The panel starts
-// collapsed; expanded/collapsed is remembered on this device.
+// onto the one calendar that receives them. Secondary calendars on the same
+// Google account are shown in their own color and are not changed. The panel
+// starts collapsed; expanded/collapsed is remembered on this device.
 import { api } from './api.js';
 import * as S from './schema.js';
 import { store, notice } from './store.js';
-import { esc, eventTime } from './ui.js';
+import { esc, eventTime, gcalShorthandList, bindGcalShorthand, gcalShorthandFrom, saveConditionShorthand } from './ui.js';
 import { queueing } from './outbox.js';
 
 const TZ = 'America/Los_Angeles';
@@ -21,7 +22,7 @@ export function upcomingForCalendar(doc) {
     const loc = String(entry?.values?.location || entry?.values?.facility || '').trim();
     return {
       key: ev.key,
-      title: `${cond?.name ? `${cond.name}: ` : ''}${ev.title}${extra}`.slice(0, 1024),
+      title: S.calendarEventTitle(cond, ev.title, extra),
       date: ev.date,
       end: ev.end || '',
       time: eventTime(entry, ev),
@@ -84,6 +85,8 @@ const gcalParam = () => {
 
 const OPEN_KEY = 'appts.gcal.open';
 const SEND_LABEL = 'Send Upcoming → Google Calendar';
+const SEND_TITLE = 'Writes this app’s Upcoming dates onto the primary calendar only. Secondary calendars are not changed.';
+const HEX = /^#[0-9a-fA-F]{6}$/;
 const PURPOSE = 'Sends this app’s Upcoming dates to Google Calendar. Open to connect, or to check they landed.';
 const gcalOpen = () => { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } };
 const setGcalOpen = on => { try { localStorage.setItem(OPEN_KEY, on ? '1' : '0'); } catch { /* private mode: session only */ } };
@@ -148,10 +151,14 @@ function eventChip(ev) {
   const title = esc(ev.title);
   const time = ev.allDay || !ev.start ? '' : `<span class="gcal-chip-time">${esc(startTimeShort(ev.start))}</span> `;
   const inner = `${time}<span class="gcal-chip-title">${title}</span>`;
-  const cls = `gcal-chip${ev.allDay ? ' is-allday' : ''}`;
+  const colored = !!(ev.secondary && HEX.test(ev.color || ''));
+  const ink = HEX.test(ev.ink || '') ? ev.ink : '#202124';
+  const cls = `gcal-chip${ev.allDay ? ' is-allday' : ''}${colored ? ' is-secondary' : ''}`;
+  const style = colored ? ` style="--chip:${ev.color};--chip-ink:${ink}"` : '';
+  const tip = ev.calendarName ? ` title="${esc(ev.calendarName)}"` : '';
   return ev.htmlLink
-    ? `<a class="${cls}" href="${esc(ev.htmlLink)}" target="_blank" rel="noopener">${inner}</a>`
-    : `<span class="${cls}">${inner}</span>`;
+    ? `<a class="${cls}"${style}${tip} href="${esc(ev.htmlLink)}" target="_blank" rel="noopener">${inner}</a>`
+    : `<span class="${cls}"${style}${tip}>${inner}</span>`;
 }
 
 function twoWeekFrame(events, weeksStart) {
@@ -168,7 +175,10 @@ function twoWeekFrame(events, weeksStart) {
   const cells = [];
   for (let i = 0; i < 14; i++) {
     const date = ymdAdd(start, i);
-    const dayEvents = byDate.get(date) || [];
+    const dayEvents = (byDate.get(date) || []).slice().sort((a, b) => {
+      if (!!a.allDay !== !!b.allDay) return a.allDay ? -1 : 1;
+      return String(a.start || '').localeCompare(String(b.start || ''));
+    });
     const shown = dayEvents.slice(0, MAX_CELL_EVENTS);
     const more = dayEvents.length - shown.length;
     const isToday = date === today;
@@ -206,6 +216,28 @@ function pickForm(st) {
     <button class="primary" type="submit">Use this calendar</button></form>`;
 }
 
+function swatch(color) {
+  const chip = HEX.test(color || '') ? color : '#1a73e8';
+  return `<i class="gcal-swatch" style="--chip:${chip}" aria-hidden="true"></i>`;
+}
+
+function secondaryPanel(st) {
+  if (!st.connected || !st.calendarId) return '';
+  const secs = st.secondaryCalendars || [];
+  const used = new Set([st.calendarId, ...secs.map(c => c.id)]);
+  const available = (st.calendars || []).filter(c => c.id && !used.has(c.id));
+  const rows = secs.map(c => `<li>${swatch(c.color)}<span>${esc(c.name)}${c.error ? ` <span class="fine">${esc(c.error)}</span>` : ''}</span><button type="button" class="link" data-gcal-remove="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">Remove</button></li>`).join('');
+  const add = available.length
+    ? `<form class="gcal-pick" id="gcal-secondary"><label>Add a calendar from this account<select name="calendarId" required>${available.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.primary ? ' (primary)' : ''}</option>`).join('')}</select></label><button class="primary" type="submit">Add calendar</button></form>`
+    : ((st.calendars || []).length > 1 ? '<p class="fine">Every calendar on this account is already shown.</p>' : '');
+  return `<div class="gcal-secondary">
+    <h3>Secondary calendars</h3>
+    <p class="fine" id="gcal-secondary-note">Add other calendars from this same Google account. You can add as many as the account has. They show on the grid in that calendar’s color. Sending Upcoming dates writes only to the calendar selected above. Secondary calendars are not changed.</p>
+    ${secs.length ? `<ul class="gcal-sec-list">${rows}</ul>` : '<p class="fine">None added yet.</p>'}
+    ${add}
+  </div>`;
+}
+
 function settingsPanel(st, { showSetup = false } = {}) {
   if (showSetup || !st.configured) return setupForm(st) + (st.configured ? '<p class="fine"><button type="button" class="link" id="gcal-cancel-creds">Back</button></p>' : '');
   const who = st.email ? `Connected as ${esc(st.email)}` : 'Connected';
@@ -213,18 +245,19 @@ function settingsPanel(st, { showSetup = false } = {}) {
     <p class="gcal-who">${who}${st.calendarName ? ` · ${esc(st.calendarName)}` : ''}</p>
     ${st.connected ? pickForm(st) : `<p>Connect the Google account that owns the calendar you want.</p>
       <div class="gcal-actions"><a class="button primary" id="gcal-connect" href="api.php?action=google-connect">Connect Google Calendar</a></div>`}
+    ${secondaryPanel(st)}
     <div class="gcal-actions">
       ${st.connected ? '<button type="button" class="link" id="gcal-disconnect">Disconnect</button>' : ''}
       <button type="button" class="link" id="gcal-edit-creds">Change Client ID</button>
     </div>
-  </div>`;
+  </div>${gcalShorthandList(store.doc)}`;
 }
 
 function toolsHTML(st, { settingsOpen, ready }) {
   const bits = [];
   if (ready) {
     bits.push(`<button type="button" class="gcal-icon-btn" id="gcal-refresh" aria-label="Refresh calendar">${ICO.refresh}</button>`);
-    bits.push(`<button type="button" class="primary gcal-send" id="gcal-sync" title="Writes this app’s Upcoming dates onto Google Calendar. Does not import Google events into Appts.">${SEND_LABEL}</button>`);
+    bits.push(`<button type="button" class="primary gcal-send" id="gcal-sync" title="${esc(SEND_TITLE)}">${SEND_LABEL}</button>`);
   }
   if (st.configured) {
     bits.push(`<button type="button" class="gcal-icon-btn${settingsOpen ? ' is-on' : ''}" id="gcal-gear" aria-pressed="${settingsOpen ? 'true' : 'false'}" aria-label="Google Calendar settings">${ICO.gear}</button>`);
@@ -245,7 +278,16 @@ function mainBody(st, weeksStart) {
     return `<p class="gcal-intro">Pick the Google Calendar that should receive this app’s Upcoming dates.</p>${pickForm(st)}`;
   }
   if (st.error) return `<p class="form-error" role="alert">${esc(st.error)}</p><p class="fine"><button type="button" class="link" id="gcal-refresh">Retry</button></p>`;
-  return `<p class="gcal-check">This grid is your Google Calendar. Upcoming dates you send from this app should appear here.</p>${twoWeekFrame(st.events || [], weeksStart)}`;
+  return `${calendarNote(st)}${twoWeekFrame(st.events || [], weeksStart)}`;
+}
+
+function calendarNote(st) {
+  const secs = st.secondaryCalendars || [];
+  if (!secs.length) return '<p class="gcal-check">This grid is your Google Calendar. Upcoming dates you send from this app should appear here.</p>';
+  const items = [`<li>${swatch('#1a73e8')}<span>${esc(st.calendarName || 'Primary')} <span class="fine">receives Upcoming dates</span></span></li>`]
+    .concat(secs.map(c => `<li>${swatch(c.color)}<span>${esc(c.name)}${c.error ? ` <span class="fine">${esc(c.error)}</span>` : ''}</span></li>`));
+  const name = esc(st.calendarName || 'the primary calendar');
+  return `<p class="gcal-check">Sending Upcoming dates writes only to <b>${name}</b>. Secondary calendars are shown in their own color and are not changed.</p><ul class="gcal-legend">${items.join('')}</ul>`;
 }
 
 let noticedGcal = false;
@@ -267,8 +309,10 @@ export function bindGoogleCalendar() {
     panel.dataset.view = 'weeks';
     tools.innerHTML = toolsHTML(status, { settingsOpen: settingsOpen || showSetup, ready: ready() });
     settingsEl.hidden = !status.configured || !(settingsOpen || showSetup);
-    if (!settingsEl.hidden) settingsEl.innerHTML = settingsPanel(status, { showSetup });
-    else settingsEl.innerHTML = '';
+    if (!settingsEl.hidden) {
+      settingsEl.innerHTML = settingsPanel(status, { showSetup });
+      bindGcalShorthand(settingsEl);
+    } else settingsEl.innerHTML = '';
     body.innerHTML = mainBody(status, weeksStart);
   };
   const refresh = async () => {
@@ -321,6 +365,18 @@ export function bindGoogleCalendar() {
     if (e.target.closest('#gcal-refresh')) { refresh(); return; }
     if (e.target.closest('#gcal-edit-creds')) { showSetup = true; settingsOpen = true; expand(); draw(); return; }
     if (e.target.closest('#gcal-cancel-creds')) { showSetup = false; draw(); return; }
+    const removeBtn = e.target.closest('[data-gcal-remove]');
+    if (removeBtn) {
+      removeBtn.disabled = true;
+      try {
+        await api('google-calendar', { body: { remove: removeBtn.dataset.gcalRemove } });
+        status = await api('google-status');
+        settingsOpen = true;
+        draw();
+        notice('Secondary calendar removed. The primary calendar is unchanged.');
+      } catch (err) { notice(err.message); if (removeBtn.isConnected) removeBtn.disabled = false; }
+      return;
+    }
     if (e.target.closest('#gcal-disconnect')) {
       e.target.disabled = true;
       try { await api('google-disconnect', { body: {} }); status = await api('google-status'); showSetup = false; settingsOpen = true; draw(); notice('Google Calendar disconnected.'); }
@@ -348,9 +404,24 @@ export function bindGoogleCalendar() {
     }
   });
   panel.addEventListener('submit', async e => {
+    const shorts = e.target.closest('#gcal-shorthand');
+    if (shorts) {
+      e.preventDefault();
+      const submit = shorts.querySelector('[type=submit]');
+      const pairs = [...shorts.querySelectorAll('.gcal-short-row')].map(row => {
+        const condition = store.doc.conditions.find(c => c.id === row.dataset.id);
+        return condition ? { condition, ...gcalShorthandFrom(row) } : null;
+      }).filter(Boolean);
+      submit.disabled = true;
+      try { await saveConditionShorthand(pairs); }
+      catch (err) { notice(err.message); }
+      finally { if (submit.isConnected) submit.disabled = false; }
+      return;
+    }
     const setup = e.target.closest('#gcal-setup');
     const pick = e.target.closest('#gcal-pick');
-    if (!setup && !pick) return;
+    const secondary = e.target.closest('#gcal-secondary');
+    if (!setup && !pick && !secondary) return;
     e.preventDefault();
     if (setup) {
       const err = setup.querySelector('.form-error');
@@ -364,6 +435,19 @@ export function bindGoogleCalendar() {
         draw();
         notice('Google Cloud client saved. Connect Google Calendar next.');
       } catch (ex) { err.textContent = ex.message; submit.disabled = false; }
+      return;
+    }
+    if (secondary) {
+      const submit = secondary.querySelector('[type=submit]');
+      submit.disabled = true;
+      try {
+        await api('google-calendar', { body: { role: 'secondary', calendarId: secondary.elements.calendarId.value } });
+        status = await api('google-status');
+        settingsOpen = true;
+        expand();
+        draw();
+        notice('Secondary calendar added. Sending Upcoming dates still writes only to the primary calendar.');
+      } catch (ex) { notice(ex.message); if (submit.isConnected) submit.disabled = false; }
       return;
     }
     if (pick) {

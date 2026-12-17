@@ -382,3 +382,16 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   eq([...S.stateFromView(doc, { ...v, depIds: ['pending', 'bogus'], docIds: undefined }).depIds], ['pending'], 'unknown statuses dropped; older views without them work');
   console.log('PASS: status filters.');
 }
+
+// Google Calendar shorthand: precedes Upcoming titles, or sends the title alone.
+{
+  const named = { name: 'Left knee osteoarthritis' };
+  eq(S.calendarPrefix(named), 'Left knee osteoarthritis', 'no shorthand: the condition name precedes');
+  eq(S.calendarPrefix({ ...named, gcalShorthand: '  Knee \n OA ' }), 'Knee OA', 'a shorthand replaces the name');
+  eq(S.calendarPrefix({ ...named, gcalShorthand: 'Knee', gcalPrecede: false }), '', 'turning precede off sends nothing in front');
+  eq(S.calendarPrefix(null), '', 'a missing condition has no prefix');
+  eq(S.calendarEventTitle({ name: 'Knee', gcalShorthand: 'OA' }, 'MRI', ' (scan)'), 'OA: MRI (scan)', 'shorthand, title, and extra label');
+  eq(S.calendarEventTitle({ name: 'Knee', gcalPrecede: false }, 'MRI'), 'MRI', 'event title alone when precede is off');
+  eq(S.calendarShorthand({ gcalShorthand: 'x'.repeat(50) }).length, 40, 'shorthand is capped at 40 characters');
+  console.log('PASS: Google Calendar shorthand.');
+}

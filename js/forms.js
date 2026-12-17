@@ -8,7 +8,7 @@ import { pdfThumbHTML } from './pdfThumbs.js';
 import { uploadFile, documentFiles, fileURL, imageURL, DOCUMENT_ACCEPT } from './images.js';
 import { store, save, put, remove, notice } from './store.js';
 import { slotDetail } from './dateStatus.js';
-import { esc, condOptionAttrs, openDialog, closeDialog, dialogHead, tagChip, tagsFor, conditionName, plural, relLabel, eventTime, hhPanel, tipHTML } from './ui.js';
+import { esc, condOptionAttrs, openDialog, closeDialog, dialogHead, tagChip, tagsFor, conditionName, plural, relLabel, eventTime, hhPanel, tipHTML, gcalShorthandControl, bindGcalShorthand, gcalShorthandFrom } from './ui.js';
 
 // ---- tag picker: chips + type-ahead; Enter or "+ Create" makes a tag on the fly ----------
 export function tagPickerHTML(id) {
@@ -237,6 +237,7 @@ export function openConditionForm(condition) {
     <div><label for="c-dx">Diagnosed</label><input id="c-dx" type="date" name="diagnosedOn" value="${esc(condition?.diagnosedOn)}"></div>
     <div class="wide"><label for="c-summary">One-line summary</label><input id="c-summary" name="summary" maxlength="400" value="${esc(condition?.summary)}" placeholder="What this condition covers"></div>
     <div class="wide"><span class="field-label">Color</span><div class="swatches">${S.TYPE_COLORS.map(c => `<button type="button" style="--swatch:${c}" data-swatch="${c}" aria-label="Color ${c}" aria-pressed="${c === color}"></button>`).join('')}<input type="color" name="color" value="${esc(color)}" aria-label="Custom color"></div></div></div>
+    <details class="gcal-cond-settings"><summary>Google Calendar settings</summary><div class="gcal-short-field">${gcalShorthandControl(condition, { id: 'c-gcal', mode: 'form' })}</div></details>
     <div class="form-section"><h3>Notes</h3>${richEditor('condition-notes', 'Condition notes', condition?.notes?.html ? noteHTML(condition.notes) : '', { placeholder: 'History, care plan, questions…' })}</div>
     <div class="form-section"><h3>Documents</h3>${docZoneHTML('condition-docs')}</div>
     <p class="form-error" role="alert"></p></div><div class="dialog-foot"><button type="button" data-close>Cancel</button><button class="primary" type="submit">Save condition</button></div></form>`;
@@ -245,6 +246,7 @@ export function openConditionForm(condition) {
     bindEditor(notesRoot);
     const zone = bindDocZone(el.querySelector('.doc-zone'), condition?.attachments || [], () => 'other');
     bindFormPaste(form, zone);
+    bindGcalShorthand(form);
     el.querySelectorAll('[data-swatch]').forEach(b => b.onclick = () => { form.elements.color.value = b.dataset.swatch; el.querySelectorAll('[data-swatch]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     form.onsubmit = async e => {
       e.preventDefault();
@@ -254,7 +256,8 @@ export function openConditionForm(condition) {
         if (!description) { const split = S.splitConditionName(name); if (split.description) ({ name, description } = split); }
         if (!name) throw Error('Give the condition a name.');
         const { attachments, newLabels } = zone.value();
-        const value = { ...(condition || { id: S.newId('cond'), sortOrder: doc.conditions.length }), name, description, status: form.elements.status.value, diagnosedOn: form.elements.diagnosedOn.value, summary: form.elements.summary.value.trim(), color: form.elements.color.value, notes: editorValue(notesRoot, { optional: true }), attachments };
+        const gcal = gcalShorthandFrom(form.querySelector('.gcal-short-control'));
+        const value = { ...(condition || { id: S.newId('cond'), sortOrder: doc.conditions.length }), name, description, gcalShorthand: gcal.gcalShorthand, gcalPrecede: gcal.gcalPrecede, status: form.elements.status.value, diagnosedOn: form.elements.diagnosedOn.value, summary: form.elements.summary.value.trim(), color: form.elements.color.value, notes: editorValue(notesRoot, { optional: true }), attachments };
         await save([...newLabels.map(l => put('docLabel', l)), put('condition', value)], condition ? 'Condition updated.' : 'Condition added.');
         closeDialog(el);
         if (!condition) location.hash = `#/c/${value.id}`;

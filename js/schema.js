@@ -417,6 +417,26 @@ export const timelineIsDefault = t => !t.typeIds.size && !t.tagIds.size && !t.de
 
 // ---- Condition short name + description (t30u) ------------------------------------------
 export const conditionDescription = c => String(c?.description || '').trim();
+
+// ---- Google Calendar shorthand ----------------------------------------------------------
+// A short label placed in front of Upcoming dates sent to Google Calendar ("Knee: MRI").
+// gcalPrecede === false sends the event title with nothing in front. With no shorthand and
+// precede left on, the condition name is used, which is what syncs did before this field.
+export const GCAL_SHORTHAND_MAX = 40;
+export function calendarShorthand(c) {
+  return String(c?.gcalShorthand || '').replace(/[\u0000-\u001F\u007F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, GCAL_SHORTHAND_MAX);
+}
+export function calendarPrefix(c) {
+  if (!c || c.gcalPrecede === false) return '';
+  const short = calendarShorthand(c);
+  if (short) return short;
+  return String(c.name || '').trim();
+}
+export function calendarEventTitle(cond, title, extra = '') {
+  const prefix = calendarPrefix(cond);
+  const body = `${String(title || '').trim()}${extra}`;
+  return `${prefix ? `${prefix}: ` : ''}${body}`.slice(0, 1024);
+}
 /** "Short name [longer description]" typed in the name box splits into the two parts. */
 export function splitConditionName(text) {
   const m = /^\s*([^[\]]*?)\s*\[([^\]]*)\]\s*$/.exec(String(text || ''));

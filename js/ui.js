@@ -1,7 +1,7 @@
 // Shared rendering helpers. All user text goes through esc().
 import * as S from './schema.js';
 import { typeBadge } from './icons.js';
-import { store, notice } from './store.js';
+import { store, save, put, notice } from './store.js';
 import { imageURL } from './images.js';
 import { pdfThumbHTML } from './pdfThumbs.js';
 import { spanHTML, depHTML, docStateHTML, depIcon, docIcon } from './dateStatus.js';
@@ -83,6 +83,87 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && dpFor) hid
 window.addEventListener('scroll', () => { if (dpFor) hideDesc(); }, { passive: true });
 /** Attributes for an <option> naming a condition: the description as its hover title. */
 export const condOptionAttrs = c => { const d = S.conditionDescription(c); return d ? ` title="${esc(d)}"` : ''; };
+
+const GCAL_SAMPLE = 'Follow-up visit';
+function gcalConditions(doc) {
+  return [...(doc?.conditions || [])].sort((a, b) => ((a.status === 'archived') - (b.status === 'archived')) || ((a.sortOrder ?? 0) - (b.sortOrder ?? 0)) || String(a.name).localeCompare(String(b.name)));
+}
+/** One shorthand editor: the text placed in front of Upcoming dates, or a choice to precede with nothing. */
+export function gcalShorthandControl(c, { id, mode = 'form' } = {}) {
+  const off = c?.gcalPrecede === false;
+  const label = mode === 'row'
+    ? 'Shorthand'
+    : mode === 'compact'
+      ? 'Google Calendar shorthand'
+      : 'Google Calendar shorthand <small class="muted">— placed in front of Upcoming dates sent to Google Calendar</small>';
+  const later = mode === 'form' ? '<p class="fine gcal-short-later">You can change this later in Google Calendar settings.</p>' : '';
+  return `<div class="gcal-short-control" data-cond-name="${esc(c?.name || '')}">
+    <label for="${esc(id)}">${label}</label>
+    <input id="${esc(id)}" name="gcalShorthand" maxlength="${S.GCAL_SHORTHAND_MAX}" value="${esc(S.calendarShorthand(c))}" placeholder="e.g. Knee" autocomplete="off" spellcheck="false" aria-describedby="${esc(id)}-preview"${off ? ' disabled' : ''}>
+    <label class="check" for="${esc(id)}-off"><input id="${esc(id)}-off" type="checkbox" name="gcalNoPrefix"${off ? ' checked' : ''}> Don't precede</label>
+    <p id="${esc(id)}-preview" class="gcal-short-preview" data-gcal-preview aria-live="polite"></p>${later}
+  </div>`;
+}
+export function gcalShorthandList(doc) {
+  const conds = gcalConditions(doc);
+  if (!conds.length) return '';
+  const rows = conds.map(c => `<div class="gcal-short-row" data-id="${esc(c.id)}">
+    <div class="gcal-short-name" style="--swatch:${esc(c.color)}">${esc(c.name)}${c.status === 'archived' ? ' <span class="badge archived">Archived</span>' : ''}</div>
+    ${gcalShorthandControl(c, { id: `gs-${c.id}`, mode: 'row' })}
+  </div>`).join('');
+  return `<form class="gcal-shorthand" id="gcal-shorthand" aria-labelledby="gcal-short-h">
+    <h3 id="gcal-short-h">Condition shorthand</h3>
+    <p class="fine">A shorthand is placed in front of each Upcoming date sent to Google Calendar. Choose “Don't precede” to send the event title on its own.</p>
+    ${rows}
+    <button class="primary" type="submit">Save shorthand</button>
+  </form>`;
+}
+export function gcalShorthandFrom(box) {
+  const input = box.querySelector('[name=gcalShorthand]');
+  const off = box.querySelector('[name=gcalNoPrefix]');
+  return { gcalShorthand: S.calendarShorthand({ gcalShorthand: input?.value || '' }), gcalPrecede: !off?.checked };
+}
+export function bindGcalShorthand(scope) {
+  scope.querySelectorAll('.gcal-short-control').forEach(box => {
+    const input = box.querySelector('[name=gcalShorthand]');
+    const off = box.querySelector('[name=gcalNoPrefix]');
+    const preview = box.querySelector('[data-gcal-preview]');
+    const nameInput = box.closest('form')?.elements?.name;
+    const paint = () => {
+      const name = (nameInput && 'value' in nameInput ? nameInput.value : box.dataset.condName) || '';
+      const cond = { name, gcalShorthand: input.value, gcalPrecede: !off.checked };
+      const example = S.calendarEventTitle(cond, GCAL_SAMPLE);
+      const short = S.calendarShorthand(cond);
+      const note = off.checked
+        ? `Upcoming dates are sent as “${example}”, with nothing in front.`
+        : short
+          ? `This shorthand is placed in front of Upcoming dates sent to Google Calendar, as “${example}”.`
+          : name.trim()
+            ? `With no shorthand, the condition name is placed in front, as “${example}”.`
+            : 'Type a shorthand to place it in front of Upcoming dates sent to Google Calendar.';
+      preview.textContent = note;
+      input.disabled = off.checked;
+    };
+    input.addEventListener('input', paint);
+    off.addEventListener('change', paint);
+    if (nameInput && 'value' in nameInput) nameInput.addEventListener('input', paint);
+    paint();
+  });
+}
+/** Writes shorthand changes for the given conditions. Returns false when nothing changed. */
+export async function saveConditionShorthand(pairs) {
+  const ops = [];
+  for (const { condition, gcalShorthand, gcalPrecede } of pairs) {
+    if (!condition) continue;
+    const sameShort = S.calendarShorthand(condition) === S.calendarShorthand({ gcalShorthand });
+    const samePre = (condition.gcalPrecede === false) === (gcalPrecede === false);
+    if (sameShort && samePre) continue;
+    ops.push(put('condition', { ...condition, gcalShorthand: S.calendarShorthand({ gcalShorthand }), gcalPrecede: gcalPrecede !== false }));
+  }
+  if (!ops.length) { notice('Google Calendar shorthand is already saved.'); return false; }
+  await save(ops, ops.length === 1 ? 'Google Calendar shorthand saved.' : 'Google Calendar shorthands saved.');
+  return true;
+}
 export function conditionName(id) { return store.doc.conditions.find(c => c.id === id)?.name || 'Unknown condition'; }
 
 /** One line that tells you the most about an entry: status, who, where. */

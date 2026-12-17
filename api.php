@@ -86,7 +86,14 @@ try {
     }
     if ($action === 'google-calendar' && $method === 'POST') {
         $body = json_body();
-        reply(['calendar' => google_pick_calendar($user, (string) ($body['calendarId'] ?? ''))]);
+        $remove = trim((string) ($body['remove'] ?? ''));
+        if ($remove !== '') {
+            google_remove_secondary($user, $remove);
+            reply(['ok' => true]);
+        }
+        $calendarId = (string) ($body['calendarId'] ?? '');
+        if (($body['role'] ?? '') === 'secondary') reply(['calendar' => google_add_secondary($user, $calendarId)]);
+        reply(['calendar' => google_pick_calendar($user, $calendarId)]);
     }
     if ($action === 'google-sync' && $method === 'POST') {
         $body = json_body();

@@ -37,7 +37,21 @@ $calls = [];
 $GLOBALS['APPTS_GOOGLE_HTTP'] = function ($method, $url, $headers, $body) use (&$calls) {
     $calls[] = [$method, $url, $body];
     if (strpos($url, '/calendarList') !== false) {
-        return ['status' => 200, 'json' => ['items' => [['id' => 'cal-1', 'summary' => 'Appts', 'accessRole' => 'owner'], ['id' => 'primary', 'summary' => 'Personal', 'primary' => true, 'accessRole' => 'owner']]], 'raw' => ''];
+        return ['status' => 200, 'json' => ['items' => [
+            ['id' => 'cal-1', 'summary' => 'Appts', 'accessRole' => 'owner', 'backgroundColor' => '#039be5'],
+            ['id' => 'primary', 'summary' => 'Personal', 'primary' => true, 'accessRole' => 'owner', 'backgroundColor' => '#33b679'],
+            ['id' => 'cal-2', 'summary' => 'Family', 'accessRole' => 'writer', 'backgroundColor' => '#f6bf26'],
+            ['id' => 'cal-plain', 'summary' => 'Plain', 'accessRole' => 'writer'],
+        ]], 'raw' => ''];
+    }
+    if (strpos($url, '/calendars/cal-2/events') !== false) {
+        return ['status' => 200, 'json' => ['items' => [[
+            'id' => 'fam-1',
+            'summary' => 'Family dinner',
+            'start' => ['dateTime' => '2026-12-18T18:00:00-08:00'],
+            'end' => ['dateTime' => '2026-12-18T20:00:00-08:00'],
+            'htmlLink' => 'https://calendar.google.com/event?eid=fam',
+        ]]], 'raw' => ''];
     }
     if ($method === 'POST' && strpos($url, '/events') !== false && strpos($url, '/events/') === false) {
         return ['status' => 200, 'json' => ['id' => 'gcal-new-1'], 'raw' => ''];
@@ -59,7 +73,61 @@ $sync2 = google_sync_items('wf', [['key' => 'e1:date', 'title' => 'Visit (moved)
 ok($sync2['created'] === 0 && $sync2['updated'] === 1, 'second sync updates the same Google event');
 $status = google_status('wf');
 ok($status['connected'] && $status['calendarName'] === 'Appts' && $status['events'][0]['title'] === 'Visit' && $status['events'][0]['end'] === '2026-12-16' && $status['events'][0]['location'] === 'Clinic', 'status lists the selected calendar and its events');
+ok($status['secondaryCalendars'] === [] && $status['events'][0]['secondary'] === false, 'no secondary calendars until one is added');
 ok(!isset($status['clientSecret']) && $status['hasSecret'] === true, 'status never includes the client secret');
+
+$listed = google_list_calendars('wf');
+$byId = [];
+foreach ($listed as $cal) $byId[$cal['id']] = $cal;
+ok($byId['cal-2']['color'] === '#f6bf26' && $byId['cal-2']['ink'] === '#202124', 'a light calendar color keeps dark text');
+ok($byId['cal-1']['color'] === '#039be5' && $byId['cal-1']['ink'] === '#ffffff', 'a dark calendar color uses white text');
+ok($byId['cal-plain']['color'] === '#039be5', 'a calendar without a color falls back to a calendar blue');
+ok(google_carry_calendar_prefs([
+    'calendarId' => 'cal-1',
+    'calendarName' => 'Appts',
+    'events' => ['e1:date' => 'gcal-new-1'],
+    'lastSync' => '2026-12-17T00:00:00Z',
+    'secondaryCalendars' => ['cal-2', 'cal-2', '  ', 12],
+])['secondaryCalendars'] === ['cal-2'], 'reconnect keeps secondary calendars and drops blanks');
+
+google_save_account_state('sec', ['refreshToken' => 'rt', 'accessToken' => 'tok', 'expiresAt' => time() + 3600, 'calendarId' => '', 'events' => []]);
+throws(fn() => google_add_secondary('sec', 'cal-2'), 'secondary requires the calendar that receives dates');
+google_pick_calendar('sec', 'cal-1');
+throws(fn() => google_add_secondary('sec', 'cal-1'), 'receiving calendar cannot be added as secondary');
+throws(fn() => google_add_secondary('sec', 'nope'), 'unknown calendar rejected');
+$added = google_add_secondary('sec', 'cal-2');
+ok($added['name'] === 'Family' && $added['color'] === '#f6bf26', 'added secondary keeps the Google calendar color');
+google_add_secondary('sec', 'primary');
+throws(fn() => google_add_secondary('sec', 'cal-2'), 'a secondary calendar cannot be added twice');
+$dirty = google_account_state('sec');
+$dirty['secondaryCalendars'][] = 'missing-cal';
+google_save_account_state('sec', $dirty);
+$withSecondary = google_status('sec');
+$secIds = array_column($withSecondary['secondaryCalendars'], 'id');
+ok($secIds === ['cal-2', 'primary'] && google_account_state('sec')['secondaryCalendars'] === ['cal-2', 'primary'], 'unknown secondary calendars are dropped and the rest stay');
+$family = null;
+$primaryEvents = 0;
+foreach ($withSecondary['events'] as $ev) {
+    if (!empty($ev['secondary']) && ($ev['calendarId'] ?? '') === 'cal-2') $family = $ev;
+    if (($ev['calendarId'] ?? '') === 'cal-1') { $primaryEvents++; ok(empty($ev['secondary']), 'receiving-calendar events are not marked secondary'); }
+}
+ok($family && $family['title'] === 'Family dinner' && $family['color'] === '#f6bf26' && $family['ink'] === '#202124', 'secondary events carry that calendar’s color');
+ok($primaryEvents === 1 && $withSecondary['error'] === '', 'a secondary calendar does not replace the primary calendar’s events');
+$before = count($calls);
+google_sync_items('sec', [['key' => 'e9:date', 'title' => 'Only primary', 'date' => '2026-12-20']]);
+$writes = 0;
+foreach (array_slice($calls, $before) as $call) {
+    if ($call[0] !== 'POST' && $call[0] !== 'PATCH') continue;
+    $writes++;
+    ok(strpos($call[1], '/calendars/cal-1/') !== false, 'sync writes the calendar that receives Upcoming dates');
+    ok(strpos($call[1], '/calendars/cal-2/') === false && strpos($call[1], '/calendars/primary/') === false, 'sync does not write a secondary calendar');
+}
+ok($writes === 1, 'sync makes one write, on the primary calendar');
+google_pick_calendar('sec', 'cal-2');
+ok(google_account_state('sec')['calendarId'] === 'cal-2' && google_account_state('sec')['secondaryCalendars'] === ['primary'], 'choosing a secondary calendar as the receiver removes it from the secondary list');
+google_remove_secondary('sec', 'primary');
+ok(google_account_state('sec')['secondaryCalendars'] === [], 'removing a secondary calendar leaves the receiver in place');
+
 google_disconnect('wf');
 ok(!google_connected(google_account_state('wf')), 'disconnect clears this account\'s Google tokens');
 

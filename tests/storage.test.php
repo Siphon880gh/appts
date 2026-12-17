@@ -308,6 +308,22 @@ ok($mc['memo'] === "To add: MRI\n\n    - indented " || $mc['memo'] === "To add: 
 $mk = apply_ops($mm, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-memo', 'name' => 'M2']]]);
 ok($mk['conditions'][find_index($mk['conditions'], 'c-memo')]['memo'] === $mc['memo'], 'an update without a memo field keeps the stored memo');
 ok($co['conditions'][find_index($co['conditions'], 'c-old')]['memo'] === '', 'older conditions get an empty memo');
+
+// Google Calendar shorthand: optional prefix for Upcoming dates; an omitted field keeps the stored choice.
+$gs = apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs', 'name' => 'Left knee', 'gcalShorthand' => "  Knee \n OA\u{0007}", 'gcalPrecede' => false]]]);
+$gsc = $gs['conditions'][find_index($gs['conditions'], 'c-gs')];
+ok($gsc['gcalShorthand'] === 'Knee OA' && $gsc['gcalPrecede'] === false, 'shorthand is one line and can be set to not precede');
+$gs2 = apply_ops($gs, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs', 'name' => 'Left knee 2']]]);
+$gsc2 = $gs2['conditions'][find_index($gs2['conditions'], 'c-gs')];
+ok($gsc2['gcalShorthand'] === 'Knee OA' && $gsc2['gcalPrecede'] === false, 'an update that omits the shorthand keeps it');
+$gs3 = apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs2', 'name' => 'Plain', 'gcalShorthand' => '  Heel  ']]]);
+$gsc3 = $gs3['conditions'][find_index($gs3['conditions'], 'c-gs2')];
+ok($gsc3['gcalShorthand'] === 'Heel' && $gsc3['gcalPrecede'] === true, 'a shorthand precedes unless turned off');
+$gs4 = apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs3', 'name' => 'Bare']]]);
+$gsc4 = $gs4['conditions'][find_index($gs4['conditions'], 'c-gs3')];
+ok($gsc4['gcalShorthand'] === '' && $gsc4['gcalPrecede'] === true, 'a condition without a shorthand still precedes with its name');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs5', 'name' => 'X', 'gcalShorthand' => str_repeat('a', 41)]]]); }, 'Google Calendar shorthand is capped at 40 characters');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs6', 'name' => 'X', 'gcalShorthand' => 12]]]); }, 'Google Calendar shorthand must be text');
 throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-m', 'name' => 'X', 'memo' => str_repeat('a', 20001)]]]); }, 'memo is capped at 20000 characters');
 
 exec('rm -rf ' . escapeshellarg($dir));

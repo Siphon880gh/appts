@@ -240,8 +240,22 @@ function clean_type(array $v, ?array $old): array {
     ];
 }
 
+/** Short label placed in front of Upcoming dates sent to Google Calendar. One line, 40 characters. */
+function clean_gcal_shorthand($value): string {
+    if (!is_string($value)) fail('Google Calendar shorthand must be text.');
+    $s = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $value);
+    $s = trim((string) preg_replace('/\s+/', ' ', (string) $s));
+    if (mb_strlen($s) > 40) fail('Google Calendar shorthand must be at most 40 characters.');
+    return $s;
+}
+
 function clean_condition(array $v, ?array $old, array $doc): array {
     $status = in_array($v['status'] ?? 'active', CONDITION_STATUSES, true) ? $v['status'] ?? 'active' : 'active';
+    // Missing keys keep the stored choice, so an older client does not wipe a shorthand.
+    // A condition that has never chosen precedes with its name until a shorthand is set.
+    $precede = array_key_exists('gcalPrecede', $v)
+        ? !empty($v['gcalPrecede'])
+        : (!is_array($old) || !array_key_exists('gcalPrecede', $old) || !empty($old['gcalPrecede']));
     return [
         'id' => valid_id($v['id'] ?? null),
         'name' => str_field($v, 'name', 120, true, 'Condition name'),
@@ -256,6 +270,8 @@ function clean_condition(array $v, ?array $old, array $doc): array {
         // Memo (t61u): plain-text notes to self (documents to add, to-dos). A client that does not
         // send it keeps the stored memo.
         'memo' => array_key_exists('memo', $v) ? plain_field($v, 'memo', 20000, false, 'Memo') : (string) ($old['memo'] ?? ''),
+        'gcalShorthand' => array_key_exists('gcalShorthand', $v) ? clean_gcal_shorthand($v['gcalShorthand']) : (is_array($old) ? (string) ($old['gcalShorthand'] ?? '') : ''),
+        'gcalPrecede' => $precede,
         'attachments' => clean_attachments($v['attachments'] ?? [], $doc),
         'sortOrder' => is_int($v['sortOrder'] ?? null) ? $v['sortOrder'] : (int) ($old['sortOrder'] ?? 0),
         'createdAt' => $old['createdAt'] ?? gmdate('c'),

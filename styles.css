@@ -695,6 +695,15 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-title,.gcal-head h2{margin:0;font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.3px;text-transform:none;line-height:1.2}
 .gcal-purpose{margin:0;font-size:13px;font-weight:500;line-height:1.35;color:var(--muted);text-transform:none;letter-spacing:0}
 .gcal-check{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.gcal-legend,.gcal-sec-list{list-style:none;margin:0 0 10px;padding:0}
+.gcal-legend{display:flex;flex-wrap:wrap;gap:6px 16px}
+.gcal-legend li,.gcal-sec-list li{display:flex;align-items:center;gap:8px;font-size:13px}
+.gcal-sec-list{display:grid;gap:6px;margin:8px 0}
+.gcal-sec-list .link{margin-left:auto}
+.gcal-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--chip,#1a73e8);flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.gcal-secondary{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.gcal-secondary h3{margin:0 0 4px;font-family:var(--display);font-size:18px;letter-spacing:-.2px}
+.gcal-secondary>.fine{margin:0 0 8px}
 .gcal-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none}
 .gcal-icon-btn{width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border-color:transparent;color:var(--ink)}
 .gcal-icon-btn:hover{background:var(--soft);border-color:var(--line)}
@@ -709,6 +718,24 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-redirect code{font-size:12px;word-break:break-all;flex:1}
 .gcal-actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:8px}
 .gcal-who{font-size:13px;font-weight:700;margin:0 0 10px}
+.gcal-shorthand{margin:0 0 16px;padding:12px 14px;background:var(--soft);border:1px solid var(--line)}
+.gcal-shorthand h3{margin:0 0 4px;font-family:var(--display);font-size:18px;letter-spacing:-.2px}
+.gcal-shorthand>.fine{margin:0 0 8px}
+.gcal-short-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr);gap:4px 16px;align-items:start;padding:10px 0}
+.gcal-short-row+.gcal-short-row{border-top:1px solid var(--line)}
+.gcal-short-name{font-weight:750;padding:8px 0 8px 10px;border-left:4px solid var(--swatch,#5c6674)}
+.gcal-short-control{display:grid;gap:4px}
+.gcal-short-control>label{margin:0}
+.gcal-short-control .check{margin:2px 0 0;font-weight:650}
+.gcal-short-control input[name=gcalShorthand]{max-width:16em;margin:0}
+.gcal-short-preview,.gcal-short-later{margin:0;font-size:13px;color:var(--muted)}
+.gcal-settings .gcal-shorthand{margin:14px 0 0;padding:12px 0 0;background:transparent;border:0;border-top:1px solid var(--line)}
+.gcal-short-field{background:#f4f7fb;border-left:4px solid #1a73e8;padding:10px 12px}
+.gcal-cond-settings{margin:8px 0 4px;border-top:1px solid var(--line);padding-top:12px}
+.gcal-cond-settings>summary{cursor:pointer;font:800 14px var(--body);letter-spacing:.4px;text-transform:uppercase;color:var(--ink)}
+.gcal-cond-settings .gcal-short-field{margin-top:10px}
+@media (max-width:720px){.gcal-short-row{grid-template-columns:1fr}}
+@media print{.gcal-shorthand button,.gcal-cond-settings{display:none!important}}
 .gcal a.button{text-decoration:none}
 .gcal .form-error{color:var(--warn);font-size:13px;min-height:1.2em}
 .gcal ::selection{background:var(--gcal-soft);color:var(--gcal-text)}
@@ -738,6 +765,8 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-chip:hover{filter:brightness(.96)}
 .gcal-chip.is-allday{background:var(--gcal);color:#fff}
 .gcal-chip.is-allday .gcal-chip-time{color:#fff}
+.gcal-chip.is-secondary,.gcal-chip.is-secondary.is-allday{background:var(--chip);color:var(--chip-ink,#202124)}
+.gcal-chip.is-secondary .gcal-chip-time{color:var(--chip-ink,#202124);opacity:.85}
 .gcal-chip-time{font-weight:400;color:var(--gcal-mute)}
 .gcal-more{padding:0 6px;font-size:12px;font-weight:500;color:var(--gcal-mute)}
 @media (max-width:720px){
