@@ -209,11 +209,12 @@ function twoWeekFrame(events, weeksStart) {
 
 function pickForm(st) {
   const cals = st.calendars || [];
-  if (!cals.length) return '<p class="muted">No writable calendars on this Google account.</p>';
-  const opts = cals.map(c => `<option value="${esc(c.id)}"${c.id === st.calendarId ? ' selected' : ''}>${esc(c.name)}${c.primary ? ' (primary)' : ''}</option>`).join('');
-  return `<form class="gcal-pick" id="gcal-pick"><label>Google Calendar that receives Upcoming dates
-    <select id="gcal-calendar" name="calendarId" required>${opts}</select></label>
+  const body = !cals.length
+    ? '<p class="muted">No writable calendars on this Google account.</p>'
+    : `<form class="gcal-pick" id="gcal-pick"><label>Google Calendar that receives Upcoming dates
+    <select id="gcal-calendar" name="calendarId" required>${cals.map(c => `<option value="${esc(c.id)}"${c.id === st.calendarId ? ' selected' : ''}>${esc(c.name)}${c.primary ? ' (primary)' : ''}</option>`).join('')}</select></label>
     <button class="primary" type="submit">Use this calendar</button></form>`;
+  return `<section class="gcal-primary" aria-label="Primary Calendar"><h3>Primary Calendar</h3>${body}</section>`;
 }
 
 function swatch(color) {
@@ -231,25 +232,27 @@ function secondaryPanel(st) {
     ? `<form class="gcal-pick" id="gcal-secondary"><label>Add a calendar from this account<select name="calendarId" required>${available.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.primary ? ' (primary)' : ''}</option>`).join('')}</select></label><button class="primary" type="submit">Add calendar</button></form>`
     : ((st.calendars || []).length > 1 ? '<p class="fine">Every calendar on this account is already shown.</p>' : '');
   return `<div class="gcal-secondary">
-    <h3>Secondary calendars</h3>
+    <h3>Secondary Calendars</h3>
     <p class="fine" id="gcal-secondary-note">Add other calendars from this same Google account. You can add as many as the account has. They show on the grid in that calendar’s color. Sending Upcoming dates writes only to the calendar selected above. Secondary calendars are not changed.</p>
     ${secs.length ? `<ul class="gcal-sec-list">${rows}</ul>` : '<p class="fine">None added yet.</p>'}
     ${add}
   </div>`;
 }
 
+function accountBar(st) {
+  const who = st.connected ? (st.email ? `Connected as ${esc(st.email)}` : 'Connected') : 'Not connected';
+  const note = st.connected ? '' : '<p class="fine">Connect the Google account that owns the calendar you want.</p>';
+  const actions = st.connected
+    ? '<button type="button" class="link" id="gcal-disconnect">Disconnect</button><button type="button" class="link" id="gcal-edit-creds">Change Client ID</button>'
+    : '<a class="button primary" id="gcal-connect" href="api.php?action=google-connect">Connect Google Calendar</a><button type="button" class="link" id="gcal-edit-creds">Change Client ID</button>';
+  return `<div class="gcal-account"><p class="gcal-who">${who}</p>${note}<div class="gcal-actions">${actions}</div></div>`;
+}
 function settingsPanel(st, { showSetup = false } = {}) {
   if (showSetup || !st.configured) return setupForm(st) + (st.configured ? '<p class="fine"><button type="button" class="link" id="gcal-cancel-creds">Back</button></p>' : '');
-  const who = st.email ? `Connected as ${esc(st.email)}` : 'Connected';
   return `<div class="gcal-manage">
-    <p class="gcal-who">${who}${st.calendarName ? ` · ${esc(st.calendarName)}` : ''}</p>
-    ${st.connected ? pickForm(st) : `<p>Connect the Google account that owns the calendar you want.</p>
-      <div class="gcal-actions"><a class="button primary" id="gcal-connect" href="api.php?action=google-connect">Connect Google Calendar</a></div>`}
+    ${accountBar(st)}
+    ${st.connected ? pickForm(st) : ''}
     ${secondaryPanel(st)}
-    <div class="gcal-actions">
-      ${st.connected ? '<button type="button" class="link" id="gcal-disconnect">Disconnect</button>' : ''}
-      <button type="button" class="link" id="gcal-edit-creds">Change Client ID</button>
-    </div>
   </div>${gcalShorthandList(store.doc)}`;
 }
 

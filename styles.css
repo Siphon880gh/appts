@@ -701,8 +701,14 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-sec-list{display:grid;gap:6px;margin:8px 0}
 .gcal-sec-list .link{margin-left:auto}
 .gcal-swatch{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--chip,#1a73e8);flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.gcal-account{padding-bottom:12px;margin-bottom:2px;border-bottom:1px solid var(--line)}
+.gcal-account .gcal-who{margin:0 0 6px}
+.gcal-account>.fine{margin:0 0 8px}
+.gcal-account .gcal-actions{margin-top:0}
+.gcal-primary{margin-top:14px}
+.gcal-primary h3,.gcal-secondary h3{margin:0 0 4px;font-family:var(--display);font-size:18px;letter-spacing:-.2px}
+.gcal-primary>.muted{margin:0}
 .gcal-secondary{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.gcal-secondary h3{margin:0 0 4px;font-family:var(--display);font-size:18px;letter-spacing:-.2px}
 .gcal-secondary>.fine{margin:0 0 8px}
 .gcal-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none}
 .gcal-icon-btn{width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border-color:transparent;color:var(--ink)}
