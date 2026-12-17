@@ -183,7 +183,7 @@ try:
         # ---- stop the server: everything from the copy
         server.stop()
         pg.goto(base); pg.wait_for_selector('.condition-card', timeout=10000)
-        ok(pg.locator('.condition-card').count() == 3, 'server stopped: the front page URL (dir/) opens from the copy (G46)')
+        ok(pg.locator('.condition-card').count() == 4, 'server stopped: the front page URL (dir/) opens from the copy (G46)')
         for url in ['index.php', 'index.php?from=bookmark&v=3', '']:
             pg.goto(base + url); pg.wait_for_selector('.condition-card', timeout=10000)
         ok(True, 'index.php and index.php?anything open the saved app page (nearest saved page)')

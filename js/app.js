@@ -64,41 +64,67 @@ function renderLogin() {
 }
 
 // ---- overview -------------------------------------------------------------------------
-function conditionCard(c) {
-  const stats = S.conditionStats(store.doc, c.id), next = stats.next, doc = store.doc;
+function cardNext(next) {
+  if (!next) return '<span class="muted">Nothing scheduled</span>';
+  const label = next.primary ? S.typeById(store.doc, next.typeId).singular : next.label;
+  return `${esc(label)}: ${esc(next.title)} ${relLabel(next.date, { time: eventTime((store.doc.entries || []).find(e => e.id === next.entryId), next) })}`;
+}
+function conditionCard(c, current = false) {
+  const stats = S.conditionStats(store.doc, c.id), doc = store.doc;
   const hls = S.highlightsFor(doc, c.id), files = [...(c.attachments || []), ...doc.entries.filter(e => e.conditionId === c.id).flatMap(e => e.attachments || [])];
   const ic = itemIcons({ highlight: hls.length ? `${hls[0].title}: ${hls[0].summary}${hls.length > 1 ? ` (+${hls.length - 1} more)` : ''}` : '', heading: 'Clinical significance', gallery: `condition:${c.id}`, attachments: [...new Map(files.map(a => [a.id, a])).values()] });
-  return `<article class="condition-card" data-open-condition="${esc(c.id)}" style="--cond-color:${esc(c.color)}"><div><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${c.diagnosedOn ? ` <small class="muted">since ${esc(S.formatDate(c.diagnosedOn, { month: 'short', year: 'numeric' }))}</small>` : ''}</div><h2><a href="#/c/${esc(c.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${condNameHTML(c)}</a>${ic.html}</h2>${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
+  return `<article class="condition-card${current ? ' is-current' : ''}" data-open-condition="${esc(c.id)}" style="--cond-color:${esc(c.color)}"><div><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${current ? ' <span class="badge current">Showing</span>' : ''}${c.diagnosedOn ? ` <small class="muted">since ${esc(S.formatDate(c.diagnosedOn, { month: 'short', year: 'numeric' }))}</small>` : ''}</div><h2><a href="#/c/${esc(c.id)}"${current ? ' aria-current="page"' : ''}${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${condNameHTML(c)}</a>${ic.html}</h2>${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
     <ul class="type-counts" aria-label="Records">${stats.counts.map(x => `<li>${typeBadge(x.type, 'sm')}<span>${x.count} ${esc(x.count === 1 ? x.type.singular : x.type.name)}</span></li>`).join('') || '<li class="muted">No entries yet</li>'}</ul>
-    <div class="card-next"><strong>Next up</strong>${next ? `${esc(next.primary ? S.typeById(store.doc, next.typeId).singular : next.label)}: ${esc(next.title)} ${relLabel(next.date, { time: eventTime((store.doc.entries || []).find(e => e.id === next.entryId), next) })}` : '<span class="muted">Nothing scheduled</span>'}</div></article>`;
+    <div class="card-next"><strong>Next up</strong>${cardNext(stats.next)}</div></article>`;
 }
-function renderOverview() {
-  const doc = store.doc, conds = liveConditions(), q = ui.overviewQuery;
-  const next = S.upcoming(doc, { limit: 6, onePerEntry: true });
-  const others = doc.conditions.filter(c => c.status === 'archived');
+function allConditionCard(current) {
+  const doc = store.doc, next = S.upcoming(doc, { limit: 1, onePerEntry: true })[0];
+  return `<article class="condition-card all-card${current ? ' is-current' : ''}" data-open-condition="all" style="--cond-color:var(--navy)"><div><span class="badge">all</span>${current ? ' <span class="badge current">Showing</span>' : ''} <small class="muted">${plural(liveConditions().length, 'active condition')}</small></div><h2><a href="#/"${current ? ' aria-current="page"' : ''}>All conditions</a></h2>
+    <p class="summary">Every condition together. Sections under the calendar follow this card.</p>
+    <ul class="type-counts" aria-label="Records"><li><span>${plural(doc.entries.length, 'record')}</span></li></ul>
+    <div class="card-next"><strong>Next up</strong>${cardNext(next)}</div></article>`;
+}
+function conditionSelectionHTML(currentId) {
+  const doc = store.doc, conds = liveConditions();
+  const current = currentId ? doc.conditions.find(c => c.id === currentId) : null;
+  const archived = doc.conditions.filter(c => c.status === 'archived');
+  const extra = current && current.status === 'archived' ? conditionCard(current, true) : '';
+  const archivedLine = archived.length ? `<p class="fine cond-archived">Archived: ${archived.map(c => `<a href="#/c/${esc(c.id)}"${c.id === currentId ? ' aria-current="page"' : ''}>${condNameHTML(c)}</a>`).join(', ')}</p>` : '';
+  return `<section class="cond-select" aria-labelledby="cond-select-h"><div class="section-heading"><h2 id="cond-select-h">Conditions</h2><span class="muted">${conds.length ? plural(conds.length, 'active condition') : 'None yet'}</span></div>
+    <p class="fine cond-select-note">Select All or one condition. The calendar is next, then the sections for that choice.</p>
+    <div class="condition-grid">${allConditionCard(!currentId)}${conds.map(c => conditionCard(c, c.id === currentId)).join('')}${extra}</div>${archivedLine}</section>`;
+}
+function allScopeHTML(doc, conds, q) {
+  const search = `<div class="scope-search">${searchBox('overview-search', q, 'Search all conditions', 'Search doctors, visits, reference numbers, notes…')}</div>`;
   let body;
   if (q.trim()) {
     const hits = S.filterEntries(doc, { query: q });
-    body = `<h2>${plural(hits.length, 'match', 'matches')} for “${esc(q)}”</h2><ul class="entry-list">${hits.map(entryRow).join('') || '<li class="muted" style="padding:14px 0">Nothing matches. Try a doctor, a reference number, or a word from your notes.</li>'}</ul>`;
+    body = `<h2>${plural(hits.length, 'match', 'matches')} for all conditions</h2><p class="muted">Matching “${esc(q)}”.</p><ul class="entry-list">${hits.map(entryRow).join('') || '<li class="muted" style="padding:14px 0">Nothing matches. Try a doctor, a reference number, or a word from your notes.</li>'}</ul>`;
   } else if (!conds.length) {
-    body = `${googleCalendarHTML()}<div class="empty"><h2>Start with a condition</h2><p class="muted">Add a diagnosis you're being seen for, like “Left knee osteoarthritis”. Then add its doctors, visits, referrals, appeals, supplies, care, treatments, and documents under it.</p><button class="primary" type="button" data-action="add-condition">+ Add your first condition</button></div>`;
+    body = `<div class="empty"><h2>Start with a condition</h2><p class="muted">Add a diagnosis you're being seen for, like “Left knee osteoarthritis”. Then add its doctors, visits, referrals, appeals, supplies, care, treatments, and documents under it.</p><button class="primary" type="button" data-action="add-condition">+ Add your first condition</button></div>`;
   } else {
     const hh = S.homeHealthAuths(doc);
-    const hhHTML = hh.length ? `<section class="hh-overview" aria-labelledby="hh-h"><h2 id="hh-h">Home health visits</h2><div class="hh-grid">${hh.map(a => hhPanel(a.entry, { compact: true })).join('')}</div></section>` : '';
-    body = `${googleCalendarHTML()}${hhHTML}${next.length ? `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Next up across your conditions</h2><ul class="event-list">${next.map(ev => eventRow(ev)).join('')}</ul><p class="fine" style="margin:10px 0 0"><a href="#/upcoming">See everything upcoming →</a></p></section>` : ''}
-      <div class="section-heading"><h2>Your conditions</h2><span class="muted">${plural(conds.length, 'active condition')}</span></div><div class="condition-grid">${conds.map(conditionCard).join('')}</div>
-      ${others.length ? `<p class="fine" style="margin-top:20px">Archived: ${others.map(c => `<a href="#/c/${esc(c.id)}">${condNameHTML(c)}</a>`).join(', ')}</p>` : ''}`;
+    const next = S.upcoming(doc, { limit: 6, onePerEntry: true });
+    const hhHTML = hh.length ? `<section class="hh-overview" aria-labelledby="hh-h"><h2 id="hh-h">Home health for all conditions</h2><div class="hh-grid">${hh.map(a => hhPanel(a.entry, { compact: true })).join('')}</div></section>` : '';
+    const nextHTML = next.length
+      ? `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Next up for all conditions</h2><ul class="event-list">${next.map(ev => eventRow(ev)).join('')}</ul><p class="fine" style="margin:10px 0 0"><a href="#/upcoming">See everything upcoming →</a></p></section>`
+      : '<p class="muted">Nothing upcoming for all conditions.</p>';
+    body = `${hhHTML}${nextHTML}`;
   }
+  return `<section class="scope-block" aria-labelledby="scope-all-h"><div class="section-heading"><h2 id="scope-all-h">For all conditions</h2></div><p class="scope-note">Search, home health, and next up cover every condition. Choose a condition above to limit these sections to that one.</p>${search}${body}</section>`;
+}
+function renderOverview() {
+  const doc = store.doc, conds = liveConditions(), q = ui.overviewQuery;
   app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">Your care, by condition</p><h1>Every condition. Every visit. One clear record.</h1><p class="muted tagline"><b>Appointments and insurance getting out of hand?</b> Appts keeps the appointments, insurance, and progress for each condition in one place.</p></div><div class="actions"><button class="primary" type="button" data-action="add-condition">+ Add condition</button></div></div>
-    <div style="margin:0 0 26px">${searchBox('overview-search', q, 'Search all records', 'Search doctors, visits, reference numbers, notes…')}</div><div id="overview-body">${body}</div>`;
+    ${conditionSelectionHTML('')}${googleCalendarHTML()}<div id="overview-body">${allScopeHTML(doc, conds, q)}</div>`;
   bindSearch('overview-search', v => { ui.overviewQuery = v; });
-  if (!q.trim()) bindGoogleCalendar();
+  bindGoogleCalendar();
 }
 
 // ---- condition workspace --------------------------------------------------------------
 function renderCondition(id) {
   const doc = store.doc, c = doc.conditions.find(x => x.id === id);
-  if (!c) { app.innerHTML = '<div class="empty"><h2>Condition not found</h2><p><a href="#/">Back to all conditions</a></p></div>'; return; }
+  if (!c) { app.innerHTML = `${conditionSelectionHTML(id)}<div class="empty"><h2>Condition not found</h2><p><a href="#/">Back to all conditions</a></p></div>`; return; }
   const f = ui.condition;
   if (f.id !== id) Object.assign(f, { id, typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' });
   const all = doc.entries.filter(e => e.conditionId === id);
@@ -116,14 +142,17 @@ function renderCondition(id) {
   const unused = S.activeTypes(doc).filter(t => !all.some(e => e.typeId === t.id));
   const next = S.upcoming(doc, { conditionId: id, limit: 5, onePerEntry: true });
   const hhCond = S.homeHealthAuths(doc, { conditionId: id });
-  app.innerHTML = `<nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/">← All conditions</a></nav>
-    <div class="condition-head" style="border-bottom-color:${esc(c.color)}"><div><p class="eyebrow"><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${c.diagnosedOn ? ` · Diagnosed ${esc(S.formatDate(c.diagnosedOn))}` : ''}</p><h1>${condNameHTML(c)}</h1>${c.summary ? `<p class="muted" style="margin:0">${esc(c.summary)}</p>` : ''}</div>
+  const scopeName = esc(c.name);
+  app.innerHTML = `${conditionSelectionHTML(id)}${googleCalendarHTML()}<section class="scope-block" aria-labelledby="cond-scope-kicker cond-scope-name"><p class="scope-kicker" id="cond-scope-kicker">For this condition</p>
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/">← All conditions</a></nav>
+    <div class="condition-head" style="border-bottom-color:${esc(c.color)}"><div><p class="eyebrow"><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${c.diagnosedOn ? ` · Diagnosed ${esc(S.formatDate(c.diagnosedOn))}` : ''}</p><h1 id="cond-scope-name">${condNameHTML(c)}</h1>${c.summary ? `<p class="muted" style="margin:0">${esc(c.summary)}</p>` : ''}</div>
     <div class="actions"><label class="skip" for="add-type">Add entry of type</label><select id="add-type" style="width:auto;margin:0"><option value="">+ Add entry…</option>${S.activeTypes(doc).map(t => `<option value="${esc(t.id)}">${esc(t.singular)}</option>`).join('')}</select><button type="button" class="memo-btn" data-action="open-memo" data-id="${esc(c.id)}" title="Notes to yourself: documents to add, to-dos">Memo${String(c.memo || '').trim() ? '<span class="memo-dot" aria-label=" (has notes)"></span>' : ''}</button>${S.highlightsFor(doc, c.id).length ? '' : `<button type="button" data-action="add-highlight" data-id="${esc(c.id)}" title="Add a clinical significance highlight">+ Highlight</button>`}<button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit condition</button><a class="button" href="#/timeline" data-action="timeline-for" data-id="${esc(c.id)}">Timeline</a></div></div>
     <div class="workspace"><div>
       ${S.conditionDescription(c) ? `<section class="cond-desc-block" aria-label="Condition description"><p class="eyebrow">About this condition</p><p class="cond-desc-text">${esc(S.conditionDescription(c))}</p></section>` : ''}
       ${needsInputHTML(doc, c)}
       ${highlightsHTML(doc, c)}
-      <div class="filters" aria-label="Filter this condition"><div class="row">${searchBox('cond-search', f.query, 'Search this condition', 'Search this condition…')}<span class="filter-summary">${filtered ? `Showing ${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}</span>${filtered ? '<button type="button" class="link" data-action="clear-cond-filters">Clear filters</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>
+      <div class="section-heading"><h2 id="cond-records-h">Records for ${scopeName}</h2></div>
+      <div class="filters" aria-label="Filter records for ${scopeName}"><div class="row">${searchBox('cond-search', f.query, `Search ${c.name}`, 'Search this condition…')}<span class="filter-summary">${filtered ? `Showing ${shown.length} of ${all.length}` : plural(all.length, 'entry', 'entries')}</span>${filtered ? '<button type="button" class="link" data-action="clear-cond-filters">Clear filters</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>
       ${presentTypes.length > 1 ? `<div class="row chips"><span class="chip-label">Types</span>${presentTypes.map(t => typeChip(t, all.filter(e => e.typeId === t.id).length, f.typeIds.has(t.id), 'cond-type')).join('')}</div>` : ''}
       ${presentTags.length ? `<div class="row chips"><span class="chip-label">Tags</span>${presentTags.map(t => tagFilterChip(t, all.filter(e => (e.tagIds || []).includes(t.id)).length, f.tagIds.has(t.id), 'cond-tag')).join('')}</div>` : ''}
       ${depCounts.length ? `<div class="row chips" id="cond-deps"><span class="chip-label">Date status</span>${depCounts.map(x => statusChip('dep', x.state, x.count, f.depIds.has(x.state.id), 'cond-dep')).join('')}</div>` : ''}
@@ -131,13 +160,14 @@ function renderCondition(id) {
       ${sections || (all.length ? '<div class="empty"><p>No entries match these filters.</p></div>' : `<div class="empty"><h2>Nothing recorded yet</h2><p class="muted">Start with the doctor you see for this condition, or your next visit.</p></div>`)}
       ${unused.length ? `<div class="rule"><h3>Add another kind of record</h3><div class="add-more">${unused.map(t => `<button type="button" data-action="add-entry" data-id="${esc(t.id)}">${typeBadge(t, 'sm')} ${esc(t.singular)}</button>`).join('')}</div></div>` : ''}
     </div><aside>
-      ${hhCond.length ? `<section aria-labelledby="cond-hh"><h2 id="cond-hh">Home health</h2>${hhCond.map(a => hhPanel(a.entry, { compact: true, showCondition: false })).join('')}</section>` : ''}
-      <section aria-labelledby="cond-next"><h2 id="cond-next">Next up</h2>${next.length ? `<ul class="event-list">${next.map(ev => eventRow(ev, { compact: true })).join('')}</ul>` : '<p class="muted">Nothing upcoming.</p>'}</section>
-      <section aria-labelledby="cond-notes"><div class="section-heading"><h2 id="cond-notes">Condition notes</h2><button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit</button></div>${c.notes?.html || c.notes?.text ? `<div class="note-content">${noteHTML(c.notes)}</div>` : '<p class="muted">No notes yet.</p>'}${c.attachments?.length ? `<h2 style="margin-top:14px">Documents</h2>${attachmentsHTML(c.attachments)}` : ''}</section>
+      ${hhCond.length ? `<section aria-labelledby="cond-hh"><h2 id="cond-hh">Home health for ${scopeName}</h2>${hhCond.map(a => hhPanel(a.entry, { compact: true, showCondition: false })).join('')}</section>` : ''}
+      <section aria-labelledby="cond-next"><h2 id="cond-next">Next up for ${scopeName}</h2>${next.length ? `<ul class="event-list">${next.map(ev => eventRow(ev, { compact: true })).join('')}</ul>` : `<p class="muted">Nothing upcoming for ${scopeName}.</p>`}</section>
+      <section aria-labelledby="cond-notes"><div class="section-heading"><h2 id="cond-notes">Notes for ${scopeName}</h2><button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit</button></div>${c.notes?.html || c.notes?.text ? `<div class="note-content">${noteHTML(c.notes)}</div>` : '<p class="muted">No notes yet.</p>'}${c.attachments?.length ? `<h2 style="margin-top:14px">Documents for ${scopeName}</h2>${attachmentsHTML(c.attachments)}` : ''}</section>
       ${all.length === 0 ? `<section><button type="button" class="danger" data-action="delete-condition" data-id="${esc(c.id)}">Delete this empty condition</button></section>` : ''}
-    </aside></div>`;
+    </aside></div></section>`;
   bindSearch('cond-search', v => { f.query = v; });
   document.querySelector('#add-type').onchange = e => { const t = e.target.value; e.target.value = ''; if (t) openEntryForm(null, { typeId: t, conditionId: id }); };
+  bindGoogleCalendar();
 }
 
 // ---- timeline + upcoming -----------------------------------------------------------------
@@ -356,7 +386,7 @@ async function action(name, id, el) {
 function needsInputHTML(doc, c) {
   const items = S.needsInput(doc, { conditionId: c.id });
   if (!items.length) return '';
-  return `<section class="needs-input" aria-labelledby="ni-h"><h2 id="ni-h">Need your input <small>${items.length}</small></h2>
+  return `<section class="needs-input" aria-labelledby="ni-h"><h2 id="ni-h">Need your input for ${esc(c.name)} <small>${items.length}</small></h2>
     <p class="muted">These records are missing a date the app will not guess. Enter it from the letter or the portal.</p>
     <ul>${items.map(i => `<li><form class="ni-item" data-needs-input="${esc(i.key)}" data-entry="${esc(i.entryId)}" data-field="${esc(i.fieldId)}">
       <div class="ni-what"><a href="#/entry/${esc(i.entryId)}" data-action="open-entry" data-id="${esc(i.entryId)}">${esc(i.title)}</a><span class="meta"><span>${esc(i.why)}</span>${i.hint ? `<span>${esc(i.hint)}</span>` : ''}</span></div>
@@ -383,7 +413,7 @@ document.addEventListener('click', e => {
     return;
   }
   const card = e.target.closest('[data-open-condition]');
-  if (card && !e.target.closest('a,button') && !getSelection()?.toString()) location.hash = `#/c/${card.dataset.openCondition}`;
+  if (card && !e.target.closest('a,button') && !getSelection()?.toString()) location.hash = card.dataset.openCondition === 'all' ? '#/' : `#/c/${card.dataset.openCondition}`;
 });
 function handleError(err) {
   if (err instanceof AuthError) { store.account = null; closeDialog(); renderLogin(); return notice(err.message); }
