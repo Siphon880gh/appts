@@ -104,17 +104,33 @@ export function gcalShorthandControl(c, { id, mode = 'form' } = {}) {
     <p id="${esc(id)}-preview" class="gcal-short-preview" data-gcal-preview aria-live="polite"></p>${later}
   </div>`;
 }
+const shortChev = dir => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir < 0 ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'}"/></svg>`;
 export function gcalShorthandList(doc) {
   const conds = gcalConditions(doc);
   if (!conds.length) return '';
-  const rows = conds.map(c => `<div class="gcal-short-row" data-id="${esc(c.id)}">
-    <div class="gcal-short-name" style="--swatch:${esc(c.color)}">${esc(c.name)}${c.status === 'archived' ? ' <span class="badge archived">Archived</span>' : ''}</div>
-    ${gcalShorthandControl(c, { id: `gs-${c.id}`, mode: 'row' })}
-  </div>`).join('');
+  const only = conds.length < 2;
+  const slides = conds.map((c, i) => {
+    const sid = `gcal-short-slide-${i}`, tid = `gcal-short-tab-${i}`;
+    return `<div class="gcal-short-slide" id="${sid}" role="tabpanel" aria-labelledby="${tid}" data-short-name="${esc(c.name)}" data-index="${i}"${i ? ' hidden' : ''}>
+      <div class="gcal-short-row" data-id="${esc(c.id)}">
+        <div class="gcal-short-name" style="--swatch:${esc(c.color)}">${esc(c.name)}${c.status === 'archived' ? ' <span class="badge archived">Archived</span>' : ''}</div>
+        ${gcalShorthandControl(c, { id: `gs-${c.id}`, mode: 'row' })}
+      </div>
+    </div>`;
+  }).join('');
+  const dots = conds.map((c, i) => `<button type="button" class="gcal-short-dot" id="gcal-short-tab-${i}" role="tab" aria-controls="gcal-short-slide-${i}" aria-selected="${i ? 'false' : 'true'}" tabindex="${i ? '-1' : '0'}" data-gcal-short-dot="${i}" aria-label="${esc(c.name)}"></button>`).join('');
   return `<form class="gcal-shorthand" id="gcal-shorthand" aria-labelledby="gcal-short-h">
     <h3 id="gcal-short-h">Condition shorthand</h3>
     <p class="fine">A shorthand is placed in front of each Upcoming date sent to Google Calendar. Choose “Don't precede” to send the event title on its own.</p>
-    ${rows}
+    <div class="gcal-short-carousel" aria-roledescription="carousel" aria-label="Condition shorthand">
+      <div class="gcal-short-track">${slides}</div>
+      <div class="gcal-short-nav">
+        <button type="button" class="gcal-short-chev" data-gcal-short-dir="-1" aria-label="Previous condition" disabled>${shortChev(-1)}</button>
+        <div class="gcal-short-dots" role="tablist" aria-label="Conditions">${dots}</div>
+        <button type="button" class="gcal-short-chev" data-gcal-short-dir="1" aria-label="Next condition"${only ? ' disabled' : ''}>${shortChev(1)}</button>
+      </div>
+      <p class="gcal-short-pos" aria-live="polite">${esc(conds[0].name)} · 1 of ${conds.length}</p>
+    </div>
     <button class="primary" type="submit">Save shorthand</button>
   </form>`;
 }
@@ -123,7 +139,58 @@ export function gcalShorthandFrom(box) {
   const off = box.querySelector('[name=gcalNoPrefix]');
   return { gcalShorthand: S.calendarShorthand({ gcalShorthand: input?.value || '' }), gcalPrecede: !off?.checked };
 }
+function showGcalShort(form, index, focus) {
+  const slides = [...form.querySelectorAll('.gcal-short-slide')];
+  const dots = [...form.querySelectorAll('[data-gcal-short-dot]')];
+  if (!slides.length) return 0;
+  const i = Math.max(0, Math.min(slides.length - 1, index));
+  const single = slides.length < 2;
+  slides.forEach((s, n) => { s.hidden = n !== i; });
+  dots.forEach((d, n) => {
+    const on = n === i;
+    d.setAttribute('aria-selected', on ? 'true' : 'false');
+    d.tabIndex = on ? 0 : -1;
+  });
+  const prev = form.querySelector('[data-gcal-short-dir="-1"]');
+  const next = form.querySelector('[data-gcal-short-dir="1"]');
+  if (prev) {
+    prev.disabled = single || i === 0;
+    prev.title = single ? 'Only one condition' : (i === 0 ? 'First condition' : 'Previous condition');
+  }
+  if (next) {
+    next.disabled = single || i === slides.length - 1;
+    next.title = single ? 'Only one condition' : (i === slides.length - 1 ? 'Last condition' : 'Next condition');
+  }
+  const pos = form.querySelector('.gcal-short-pos');
+  if (pos) pos.textContent = `${slides[i].dataset.shortName || ''} · ${i + 1} of ${slides.length}`;
+  if (focus) dots[i]?.focus();
+  return i;
+}
 export function bindGcalShorthand(scope) {
+  const form = scope.querySelector?.('#gcal-shorthand') || null;
+  if (form) {
+    const current = () => [...form.querySelectorAll('.gcal-short-slide')].findIndex(s => !s.hidden);
+    showGcalShort(form, Math.max(0, current()), false);
+    form.addEventListener('click', e => {
+      const dirBtn = e.target.closest('[data-gcal-short-dir]');
+      const dot = e.target.closest('[data-gcal-short-dot]');
+      if (!dirBtn && !dot) return;
+      const next = dirBtn ? current() + Number(dirBtn.dataset.gcalShortDir) : Number(dot.dataset.gcalShortDot);
+      showGcalShort(form, next, false);
+      if (dirBtn?.disabled) form.querySelector('.gcal-short-dot[aria-selected=true]')?.focus();
+    });
+    form.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.target.matches('input, textarea, select')) return;
+      if (!e.target.closest('.gcal-short-nav')) return;
+      e.preventDefault();
+      const delta = e.key === 'ArrowRight' ? 1 : -1;
+      const count = form.querySelectorAll('.gcal-short-slide').length;
+      const next = current() + delta;
+      if (next < 0 || next >= count) return;
+      showGcalShort(form, next, true);
+    });
+  }
   scope.querySelectorAll('.gcal-short-control').forEach(box => {
     const input = box.querySelector('[name=gcalShorthand]');
     const off = box.querySelector('[name=gcalNoPrefix]');

@@ -727,6 +727,17 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-shorthand{margin:0 0 16px;padding:12px 14px;background:var(--soft);border:1px solid var(--line)}
 .gcal-shorthand h3{margin:0 0 4px;font-family:var(--display);font-size:18px;letter-spacing:-.2px}
 .gcal-shorthand>.fine{margin:0 0 8px}
+.gcal-short-carousel{margin:0 0 12px}
+.gcal-short-track{border:1px solid var(--line);background:var(--paper);padding:2px 12px 8px;min-height:132px}
+.gcal-short-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;margin-top:10px;padding:4px 6px;border:1px solid var(--line);border-radius:999px;background:var(--paper)}
+.gcal-short-chev{width:40px;height:40px;min-width:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center}
+.gcal-short-chev:disabled{opacity:.5}
+.gcal-short-dots{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;min-width:0}
+.gcal-short-dot{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center}
+.gcal-short-dot::before{content:"";width:8px;height:8px;border-radius:50%;background:#c5ced6;box-shadow:inset 0 0 0 1px rgba(23,41,67,.28)}
+.gcal-short-dot[aria-selected=true]::before{width:10px;height:10px;background:var(--navy)}
+.gcal-short-dot:hover::before,.gcal-short-dot:focus-visible::before{background:#1f5f99}
+.gcal-short-pos{margin:6px 0 0;text-align:center;font-size:12px;font-weight:700;color:var(--muted)}
 .gcal-short-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr);gap:4px 16px;align-items:start;padding:10px 0}
 .gcal-short-row+.gcal-short-row{border-top:1px solid var(--line)}
 .gcal-short-name{font-weight:750;padding:8px 0 8px 10px;border-left:4px solid var(--swatch,#5c6674)}
@@ -741,7 +752,10 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-cond-settings>summary{cursor:pointer;font:800 14px var(--body);letter-spacing:.4px;text-transform:uppercase;color:var(--ink)}
 .gcal-cond-settings .gcal-short-field{margin-top:10px}
 @media (max-width:720px){.gcal-short-row{grid-template-columns:1fr}}
-@media print{.gcal-shorthand button,.gcal-cond-settings{display:none!important}}
+@media print{
+  .gcal-shorthand .gcal-short-nav,.gcal-shorthand .gcal-short-pos,.gcal-shorthand>button.primary,.gcal-cond-settings{display:none!important}
+  .gcal-short-slide[hidden]{display:block!important}
+}
 .gcal a.button{text-decoration:none}
 .gcal .form-error{color:var(--warn);font-size:13px;min-height:1.2em}
 .gcal ::selection{background:var(--gcal-soft);color:var(--gcal-text)}
