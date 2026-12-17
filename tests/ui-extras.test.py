@@ -55,11 +55,13 @@ try:
         # ---- Timeline filter panel (t50u, t54u)
         go(pg, '#/timeline'); pg.wait_for_selector('#tl-views')
         shot(pg, 'filters-after-desktop.png', clip=pg.locator('.filters').bounding_box())
-        labels = pg.locator('.fp .fp-label').all_inner_texts()
-        ok([l.strip().upper() for l in labels][:3] == ['VIEWS', 'FILTER', 'TYPES'], f'one label column: Views / Filter / Types ({labels})')
+        labels = pg.locator('.fp .fp-label:visible').all_inner_texts()
+        ok([l.strip().upper() for l in labels] == ['SHOW', 'VIEWS'], f'Show and Views stay visible; type and status start closed ({labels})')
+        ok(pg.locator('#tl-more').is_hidden(), 'type, tag, and status start tucked away')
         ok(pg.locator('#tl-views #tl-presets [data-action=tl-all]').count() == 1 and pg.locator('#tl-views #tl-presets [data-action=tl-disruptions]').count() == 1, 'built-in views and saved views share one Views row')
         boxes = [pg.locator(s).bounding_box() for s in ['#tl-cond', '#tl-filter .segmented', '#tl-search']]
-        ok(max(b['y'] + b['height'] / 2 for b in boxes) - min(b['y'] + b['height'] / 2 for b in boxes) < 4, 'condition, time range, and search sit on one aligned Filter row')
+        ok(max(b['y'] + b['height'] / 2 for b in boxes) - min(b['y'] + b['height'] / 2 for b in boxes) < 4, 'condition, time range, and search sit on one aligned Show row')
+        pg.click('[data-action=tl-more]'); pg.wait_for_selector('#tl-types')
         widths = {round(b['width']) for b in pg.locator('#tl-types .chip').evaluate_all('cs => cs.map(c => c.getBoundingClientRect().toJSON())')}
         ok(len(widths) == 1, f'type chips are one even grid (no orphan chip on its own wide line): {widths}')
         ok(pg.locator('#tl-count').inner_text().endswith('entries'), f'result line counts entries: {pg.locator("#tl-count").inner_text()}')
@@ -194,7 +196,7 @@ try:
         pg.mouse.move(2, 2); pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150)
         ok(qt.get_attribute('aria-pressed') == 'false' and qt.locator('.qp-state').inner_text().strip().lower() == 'off' and 'Quick preview off' in pg.locator('#status').inner_text(), 'P turns it off anywhere, says so, and the switch reads Off')
         pg.fill('#cond-search', 'p'); pg.wait_for_timeout(100)
-        ok(qt.get_attribute('aria-pressed') == 'false', 'typing P in a search box does not toggle it'); pg.fill('#cond-search', ''); pg.wait_for_timeout(200)
+        ok(qt.get_attribute('aria-pressed') == 'false', 'typing P in a search box does not toggle it'); pg.fill('#cond-search', ''); pg.wait_for_timeout(500)
         pg.evaluate('document.activeElement?.blur()'); pg.keyboard.press('p'); pg.wait_for_timeout(150)
         ok(pg.locator('#app [data-action=toggle-quick-preview]').first.get_attribute('aria-pressed') == 'true', 'P turns it back on')
         tile = pg.locator('.entry-row:has-text("Gallery test event")').first
@@ -260,6 +262,7 @@ try:
         pg.fill('#c-desc', 'Osteoarthritis, left knee\nmoderate (synthetic)'); pg.click('dialog[open] [type=submit]'); pg.wait_for_timeout(500)
         name = pg.locator('.condition-head h1 .cond-name')
         ok(name.get_attribute('title') is None, 'no plain browser tooltip on the condition name')
+        name.scroll_into_view_if_needed(); pg.wait_for_timeout(200)
         name.hover(); pg.wait_for_selector('#desc-pop:not([hidden])')
         ok('Osteoarthritis, left knee' in pg.locator('#desc-pop').inner_text() and pg.locator('#desc-pop .desc-arrow').count() == 1, 'hovering the name shows a styled description popover with an arrow')
         shot(pg, 'description-popover.png', clip={'x': 0, 'y': 0, 'width': 1100, 'height': 420})
@@ -328,8 +331,8 @@ try:
         ok(pg.locator('dialog.editor-expanded[open]').count() == 0 and open_count() == 1, 'expanded note editor: an outside click returns to the form (draft kept)')
         mode['confirm'] = True; click_outside(); ok(open_count() == 0, 'then the form closes on an outside click too')
         # description popover
-        go(pg, '#/c/cond-knee'); pg.evaluate('scrollTo(0, 0)'); pg.wait_for_timeout(150)  # hovering must not be what scrolls (scrolling closes the popover)
-        pg.locator('.condition-head h1 .cond-name').hover(); pg.wait_for_selector('#desc-pop:not([hidden])')
+        go(pg, '#/c/cond-knee'); name = pg.locator('.condition-head h1 .cond-name'); name.scroll_into_view_if_needed(); pg.wait_for_timeout(250)  # the condition title sits under the cards; settle scroll before hover, because scrolling closes the popover
+        name.hover(); pg.wait_for_selector('#desc-pop:not([hidden])')
         pg.mouse.click(12, 600); pg.wait_for_timeout(150)
         ok(pg.locator('#desc-pop:not([hidden])').count() == 0, 'description popover: an outside click closes it')
         ok(len(seen) == len(modals), f'all {len(modals)} modals checked: {", ".join(seen)}')

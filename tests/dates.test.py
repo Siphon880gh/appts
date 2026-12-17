@@ -51,6 +51,11 @@ try:
         def login(pg):
             pg.goto(server.url('')); pg.click('#fill-demo'); pg.click('#login-form [type=submit]'); pg.wait_for_selector('.condition-card')
         go = lambda pg, h: (pg.evaluate(f"location.hash = '{h}'"), pg.wait_for_timeout(350))
+        def reveal_narrow(pg):
+            pg.wait_for_selector('[data-action=tl-more]')
+            if pg.locator('[data-action=tl-more]').get_attribute('aria-expanded') != 'true':
+                pg.click('[data-action=tl-more]')
+            pg.wait_for_selector('#tl-more:not([hidden])')
         dialog_open = lambda pg: pg.evaluate("[...document.querySelectorAll('dialog')].some(d => d.open)")
         pg = page_for(); login(pg)
 
@@ -279,7 +284,7 @@ try:
 
         # ---- t82u: filter the Timeline and condition pages by the two icon sets
         if pg.locator('#offline-dialog[open]').count(): pg.click('#offline-dialog [data-offline-close]'); pg.wait_for_timeout(200)
-        go(pg, '#/timeline'); pg.wait_for_selector('#tl-deps'); pg.mouse.move(2, 2)
+        go(pg, '#/timeline'); reveal_narrow(pg); pg.wait_for_selector('#tl-deps'); pg.mouse.move(2, 2)
         deps = pg.locator('#tl-deps .status-chip'); docs = pg.locator('#tl-docs .status-chip')
         ok([deps.nth(i).get_attribute('data-id') for i in range(deps.count())] == ['communicate-to', 'communicate-from', 'uncertain', 'pending', 'blocked'] and [docs.nth(i).get_attribute('data-id') for i in range(docs.count())] == ['ok', 'need-scan', 'took-pic'], 'Status rows: a chip per date status and per document state')
         ok(deps.locator('.st-btn svg').count() == 5 and 'dep-uncertain' in pg.locator('#tl-deps [data-id=uncertain] .st').get_attribute('class') and 'docst-took-pic' in pg.locator('#tl-docs [data-id=took-pic] .st').get_attribute('class'), 'chips carry the tile icons and colors')

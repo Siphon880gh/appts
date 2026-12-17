@@ -22,7 +22,7 @@ const app = document.querySelector('#app');
 const ui = {
   overviewQuery: '',
   condition: { id: '', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' },
-  timeline: { conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '', disruptions: false, disEdit: false },
+  timeline: { conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '', disruptions: false, disEdit: false, moreOpen: false },
   docs: { kinds: new Set(), labelIds: new Set(), conditionId: '', query: '', group: 'label' },
 };
 const toggle = (set, id) => { set.has(id) ? set.delete(id) : set.add(id); };
@@ -208,16 +208,17 @@ function renderTimeline() {
     return `<section class="month"><h3><span>${esc(new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))}</span><span>${plural(list.length, 'item')}</span></h3><ul class="event-list">${rows}</ul></section>`;
   }).join('');
   const filtered = t.typeIds.size || t.tagIds.size || t.depIds.size || t.docIds.size || t.query.trim();
+  const narrowCount = t.typeIds.size + t.tagIds.size + t.depIds.size + t.docIds.size;
   const disCount = all.filter(disOf).length;
-  // Filter panel (t50u): Views / Filter / Types / Tags rows with one label column, then a result line.
+  // Show and Views stay visible. Type, tag, and status start closed (progressive disclosure).
   const views = S.savedViews(doc), activeView = views.find(v => S.viewIsActive(doc, v, t));
   const changed = t.typeIds.size || t.tagIds.size || t.depIds.size || t.docIds.size || t.disruptions || t.conditionId || t.range !== 'all';
   const viewChip = v => { const on = S.viewIsActive(doc, v, t); return `<span class="view-chip-wrap${on ? ' on' : ''}"><button type="button" class="view-chip" data-action="tl-view" data-id="${esc(v.id)}" aria-pressed="${on}" title="Show the saved view “${esc(v.name)}”">★ ${esc(v.name)}</button><button type="button" class="view-del" data-action="tl-view-del" data-id="${esc(v.id)}" aria-label="Delete saved view “${esc(v.name)}”" title="Delete this saved view">×</button></span>`; };
   const fpRow = (label, body, attrs = '') => `<div class="fp-row"${attrs}><span class="fp-label">${label}</span><div class="fp-body">${body}</div></div>`;
-  const viewsRow = fpRow('Views', `<span class="view-group" id="tl-presets"><button type="button" class="view-chip all-chip" data-action="tl-all" aria-pressed="${S.timelineIsDefault(t)}" title="Turn off every view and filter">All entries</button><button type="button" class="view-chip dis-chip" data-action="tl-disruptions" aria-pressed="${t.disruptions}" title="Insurance denials, missed and cancelled visits, delays, appeals, and other disruptions">⚠ Disruptions <span class="count">${disCount}</span></button></span>${views.map(viewChip).join('')}${changed && !activeView ? '<button type="button" class="link fp-save" data-action="tl-view-save">+ Save current view</button>' : ''}${t.disruptions ? `<button type="button" class="dis-edit" data-action="tl-dis-edit" aria-pressed="${t.disEdit}">${t.disEdit ? 'Done editing' : 'Edit Disruption mode'}</button>` : ''}`, ' id="tl-views"');
-  const filterRow = fpRow('<label for="tl-cond">Filter</label>', `<select id="tl-cond"><option value="">All conditions</option>${liveConditions().map(c => `<option value="${esc(c.id)}"${condOptionAttrs(c)}${c.id === t.conditionId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+  const filterRow = fpRow('<label for="tl-cond">Show</label>', `<select id="tl-cond"><option value="">All conditions</option>${liveConditions().map(c => `<option value="${esc(c.id)}"${condOptionAttrs(c)}${c.id === t.conditionId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <div class="segmented" role="group" aria-label="Range">${[['all', 'All'], ['upcoming', 'Upcoming'], ['past', 'Past']].map(([v, l]) => `<button type="button" data-action="tl-range" data-id="${v}" aria-pressed="${t.range === v}">${l}</button>`).join('')}</div>
       ${searchBox('tl-search', t.query, 'Search the timeline', 'Search the timeline…')}`, ' id="tl-filter"');
+  const viewsRow = fpRow('Views', `<span class="view-group" id="tl-presets"><button type="button" class="view-chip all-chip" data-action="tl-all" aria-pressed="${S.timelineIsDefault(t)}" title="Turn off every view and filter">All entries</button><button type="button" class="view-chip dis-chip" data-action="tl-disruptions" aria-pressed="${t.disruptions}" title="Insurance denials, missed and cancelled visits, delays, appeals, and other disruptions">⚠ Disruptions <span class="count">${disCount}</span></button></span>${views.map(viewChip).join('')}${changed && !activeView ? '<button type="button" class="link fp-save" data-action="tl-view-save">+ Save current view</button>' : ''}${t.disruptions ? `<button type="button" class="dis-edit" data-action="tl-dis-edit" aria-pressed="${t.disEdit}">${t.disEdit ? 'Done editing' : 'Edit Disruption mode'}</button>` : ''}`, ' id="tl-views"');
   const typesRow = fpRow('Types', `<div class="fp-chips" id="tl-types">${types.map(x => typeChip(x.type, x.count, t.typeIds.has(x.type.id), 'tl-type')).join('') || '<span class="muted">No dated entries yet.</span>'}</div>`);
   const tagsRow = tags.length ? fpRow('Tags', `<div class="fp-chips" id="tl-tags">${tags.map(x => tagFilterChip(x.tag, x.count, t.tagIds.has(x.tag.id), 'tl-tag')).join('')}</div>${t.tagIds.size > 1 ? '<span class="filter-summary">Showing items with all selected tags</span>' : ''}`) : '';
   // Status filters (t82u): the two icon sets on the tiles, with the same icons and colors.
@@ -231,8 +232,10 @@ function renderTimeline() {
     ...[...t.typeIds].map(id => `type ${S.typeById(doc, id)?.name || id}`), ...[...t.tagIds].map(id => `tag ${S.tagDisplayLabel(doc, doc.tags.find(x => x.id === id))}`), ...[...t.depIds].map(id => `date status ${S.DEPENDENCY.find(d => d.id === id)?.label || id}`), ...[...t.docIds].map(id => `document ${S.DOC_STATES.find(d => d.id === id)?.label || id}`), t.query.trim() ? `search “${t.query.trim()}”` : ''].filter(Boolean);
   const count = t.disEdit ? `${disCount} of ${plural(all.length, 'entry', 'entries')} in disruptions` : `${events.length === all.length ? plural(all.length, 'entry', 'entries') : `${events.length} of ${plural(all.length, 'entry', 'entries')}`}${by.length ? ` · filtered by ${by.map(esc).join(', ')}` : ''}`;
   const result = `<div class="fp-result"><span class="filter-summary" id="tl-count">${count}</span>${filtered ? '<button type="button" class="link" data-action="tl-clear">Clear filters</button>' : by.length ? '<button type="button" class="link" data-action="tl-all">Show all entries</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>`;
+  const moreBtn = `<button type="button" class="fp-more" data-action="tl-more" aria-expanded="${t.moreOpen ? 'true' : 'false'}" aria-controls="tl-more"><span class="fp-more-chev" aria-hidden="true">${t.moreOpen ? '▾' : '▸'}</span><span class="fp-more-text"><b>Narrow further</b><small>Type, tag, date status, document</small></span>${narrowCount ? `<span class="count">${narrowCount} on</span>` : ''}</button>`;
+  const morePanel = `<div id="tl-more" class="fp-more-panel"${t.moreOpen ? '' : ' hidden'}><p class="fp-more-hint">Optional. These limit whatever Show and Views already include. Leave them off to keep every type, tag, and status.</p>${typesRow}${tagsRow}${statusRows}</div>`;
   app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">Everything, in order</p><h1>Timeline</h1><p class="muted">Every dated field becomes an event: visits, follow-ups, authorization expirations, appeal deadlines, reorder dates, treatment courses.</p></div></div>
-    <div class="filters fp" aria-label="Timeline filters">${viewsRow}${t.disEdit ? '<p class="dis-banner" role="status"><b>Edit Disruption mode.</b> Grayed-out items are not in the Disruptions filter. Click one to add it, or click an item that is in to take it out. Changes save right away.</p>' : ''}${filterRow}${typesRow}${tagsRow}${statusRows}${result}</div>
+    <div class="filters fp" aria-label="Timeline filters">${result}${filterRow}${viewsRow}${t.disEdit ? '<p class="dis-banner" role="status"><b>Edit Disruption mode.</b> Grayed-out items are not in the Disruptions filter. Click one to add it, or click an item that is in to take it out. Changes save right away.</p>' : ''}<div class="fp-disclose">${moreBtn}${morePanel}</div></div>
     ${monthHTML || '<div class="empty"><p>No timeline items match.</p></div>'}`;
   document.querySelector('#tl-cond').onchange = e => { t.conditionId = e.target.value; renderTimeline(); };
   bindSearch('tl-search', v => { t.query = v; });
@@ -348,8 +351,12 @@ async function action(name, id, el) {
     case 'tl-view': {
       // Clicking the view that is on turns it off again (t45u), back to everything.
       const v = S.savedViews(store.doc).find(x => x.id === id); if (!v) return;
-      Object.assign(ui.timeline, S.viewIsActive(store.doc, v, ui.timeline) ? S.defaultTimelineState() : { ...S.stateFromView(store.doc, v), query: '', disEdit: false }); return render();
+      const next = S.viewIsActive(store.doc, v, ui.timeline) ? S.defaultTimelineState() : { ...S.stateFromView(store.doc, v), query: '', disEdit: false };
+      Object.assign(ui.timeline, next);
+      if ((next.typeIds?.size || 0) + (next.tagIds?.size || 0) + (next.depIds?.size || 0) + (next.docIds?.size || 0)) ui.timeline.moreOpen = true;
+      return render();
     }
+    case 'tl-more': ui.timeline.moreOpen = !ui.timeline.moreOpen; render(); document.querySelector('[data-action=tl-more]')?.focus(); return;
     case 'tl-all': Object.assign(ui.timeline, S.defaultTimelineState()); return render();
     case 'tl-view-save': {
       const name = (prompt('Name this view (for example “Blocked / hiccups”):') || '').trim(); if (!name) return;
