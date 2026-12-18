@@ -113,6 +113,13 @@ input[type=color]{padding:2px;height:38px;width:56px}
 .cond-archived{margin:14px 0 0}
 .scope-block{margin:0 0 8px}
 .scope-kicker{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#1f5f99}
+.scope-stick{position:sticky;top:var(--qp-bar,0px);z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px;padding:10px 14px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--cond-color,var(--navy));box-shadow:0 8px 18px rgba(23,41,67,.08)}
+.scope-stick-swatch{width:10px;height:10px;border-radius:50%;background:var(--cond-color,var(--navy));flex:none}
+.scope-stick-text{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.scope-stick-text small{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.scope-stick-text b{font-size:15px}
+.scope-stick-note{flex:1 1 16rem;color:var(--muted);font-size:13px}
+.scope-stick a{margin-left:auto;font-size:13px;font-weight:800;color:#1f5f99}
 .scope-note{margin:-6px 0 16px;max-width:68ch}
 .scope-search{margin:0 0 18px}
 .condition-card .summary{font-size:13px;color:var(--muted);margin-bottom:16px}
@@ -698,7 +705,7 @@ html.cs-open body{padding-bottom:44vh}
 .qp-float .qp-toggle{border-color:#c3ccd6}
 @media (prefers-reduced-motion:no-preference){.qp-float:not([hidden]){animation:qp-float-in .15s ease-out}}
 @keyframes qp-float-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-@media print{.qp-float{display:none!important}}
+@media print{.qp-float{display:none!important}.scope-stick{position:static;box-shadow:none}}
 .st-group:last-child{border-right:0;padding-right:0} /* no stray divider when nothing follows the status icons */
 /* ---- Quick preview, end to end (t90u) ---- */
 /* The switch says what it is and its state in words, plus its P shortcut on keyboards */

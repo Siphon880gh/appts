@@ -141,6 +141,9 @@ function renderOverview() {
 }
 
 // ---- condition workspace --------------------------------------------------------------
+function scopeStick(c) {
+  return `<div class="scope-stick" style="--cond-color:${esc(c.color)}"><span class="scope-stick-swatch" aria-hidden="true"></span><span class="scope-stick-text"><small>Filtered to one condition</small><b>${esc(c.name)}</b></span><span class="scope-stick-note">Home health, next up, and records below are only this condition.</span><a href="#/">All conditions</a></div>`;
+}
 function renderCondition(id) {
   const doc = store.doc, c = doc.conditions.find(x => x.id === id);
   if (!c) { app.innerHTML = `${conditionSelectionHTML(id)}<div class="empty"><h2>Condition not found</h2><p><a href="#/">Back to all conditions</a></p></div>`; return; }
@@ -166,7 +169,7 @@ function renderCondition(id) {
   const eyebrowBits = [];
   if (!resolved) eyebrowBits.push(`<span class="badge ${esc(c.status)}">${esc(c.status)}</span>`);
   if (c.diagnosedOn) eyebrowBits.push(`Diagnosed ${esc(S.formatDate(c.diagnosedOn))}`);
-  app.innerHTML = `${conditionSelectionHTML(id)}${googleCalendarHTML()}<section class="scope-block" aria-labelledby="cond-scope-kicker cond-scope-name"><p class="scope-kicker" id="cond-scope-kicker">For this condition</p>
+  app.innerHTML = `${conditionSelectionHTML(id)}${googleCalendarHTML()}<section class="scope-block" aria-labelledby="cond-scope-kicker cond-scope-name">${scopeStick(c)}<p class="scope-kicker" id="cond-scope-kicker">For this condition</p>
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/">← All conditions</a></nav>
     <div class="condition-head${resolved ? ' is-resolved' : ''}" style="border-bottom-color:${resolved ? '#2f5228' : esc(c.color)}"><div>${resolved ? `<p class="cond-resolved-banner">${resolvedWhen ? `Resolved ${esc(resolvedWhen)}` : 'Resolved'}</p>` : ''}${eyebrowBits.length ? `<p class="eyebrow">${eyebrowBits.join(' · ')}</p>` : ''}<h1 id="cond-scope-name">${condNameHTML(c)}</h1>${c.summary ? `<p class="muted" style="margin:0">${esc(c.summary)}</p>` : ''}</div>
     <div class="actions"><label class="skip" for="add-type">Add entry of type</label><select id="add-type" style="width:auto;margin:0"><option value="">+ Add entry…</option>${S.activeTypes(doc).map(t => `<option value="${esc(t.id)}">${esc(t.singular)}</option>`).join('')}</select><button type="button" class="memo-btn" data-action="open-memo" data-id="${esc(c.id)}" title="Notes to yourself: documents to add, to-dos">Memo${String(c.memo || '').trim() ? '<span class="memo-dot" aria-label=" (has notes)"></span>' : ''}</button>${S.highlightsFor(doc, c.id).length ? '' : `<button type="button" data-action="add-highlight" data-id="${esc(c.id)}" title="Add a clinical significance highlight">+ Highlight</button>`}<button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit condition</button><a class="button" href="#/timeline" data-action="timeline-for" data-id="${esc(c.id)}">Timeline</a></div></div>

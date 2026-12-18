@@ -308,6 +308,7 @@ export function syncQuickPreviewFloat() {
     qpFloat.innerHTML = quickPreviewToggle(); document.body.append(qpFloat);
   }
   if (qpFloat.hidden === gone) { qpFloat.querySelector('button').setAttribute('aria-pressed', String(quickPreviewOn())); qpFloat.hidden = !gone; }
+  document.documentElement.style.setProperty('--qp-bar', qpFloat && !qpFloat.hidden ? `${qpFloat.getBoundingClientRect().height}px` : '0px');
 }
 const qpSchedule = () => { if (!qpRaf) qpRaf = requestAnimationFrame(syncQuickPreviewFloat); };
 addEventListener('scroll', qpSchedule, { passive: true }); addEventListener('resize', qpSchedule);
