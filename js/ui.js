@@ -531,12 +531,16 @@ export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   const doc = store.doc, type = S.typeById(doc, ev.typeId), entry = S.entryById(doc, ev.entryId);
   // An authorization period sits at its start date as "–Nov 4"; the hyphen expands the range (t76u).
   const span = ev.span && entry ? S.spanFor(type, entry) : null;
-  const right = span ? spanHTML(doc, entry, span) : relLabel(ev.date, { time: eventTime(entry, ev) });
+  const right = span ? spanHTML(doc, entry, span, { mark: ev.spanMark || '' }) : relLabel(ev.date, { time: eventTime(entry, ev) });
   const dep = (entry?.dependency ? `; date status ${S.dependencyOf(entry).label}` : '') + (entry?.docState ? `; document ${S.docStateOf(entry).label}` : '');
   const tips = entry ? S.tipsFor(doc, entry).map(t => `; tip: ${t.text}`).join('') : '';
-  const ic = entryIcons(entry), label = `${span ? 'Authorization period' : ev.label}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${dep}${tips}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
-  if (compact) return `<li><button type="button" class="event compact" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}<span class="event-main">${tileHead(`${typeBadge(type, 'sm')} ${esc(ev.title)}`, ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span></span>${tipLine(entry)}</span>${right}</button></li>`;
-  return `<li><button type="button" class="event" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(label)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main">${tileHead(esc(ev.title), ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(ev.primary ? type.singular : ev.label)}</span>${showCondition ? `<span class="meta-cond">${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}</span>${detailLine(entrySummary(entry, type).slice(0, 2))}${tagLine(entry)}${tipLine(entry)}</span>${right}</button></li>`;
+  const ic = entryIcons(entry), head = ev.spanMark ? ev.label : (span ? 'Authorization period' : ev.label), label = `${head}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${dep}${tips}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
+  const fieldLabel = ev.spanMark && !ev.primary ? ev.label : (ev.primary ? type.singular : ev.label);
+  const attn = S.eventNeedsAttention(doc, ev);
+  const attnHTML = attn ? `<span class="attn-chip">${WARN}Needs attention</span>` : '';
+  const attnLabel = attn ? `${label}; needs attention` : label;
+  if (compact) return `<li><button type="button" class="event compact${attn ? ' needs-attention' : ''}" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}<span class="event-main">${tileHead(`${typeBadge(type, 'sm')} ${esc(ev.title)}`, ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${attnHTML}</span>${tipLine(entry)}</span>${right}</button></li>`;
+  return `<li><button type="button" class="event${attn ? ' needs-attention' : ''}" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main">${tileHead(esc(ev.title), ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${showCondition ? `<span class="meta-cond">${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${attnHTML}</span>${detailLine(entrySummary(entry, type).slice(0, 2))}${tagLine(entry)}${tipLine(entry)}</span>${right}</button></li>`;
 }
 export function entryRow(entry) {
   const doc = store.doc, type = S.typeById(doc, entry.typeId), date = S.primaryDate(type, entry);

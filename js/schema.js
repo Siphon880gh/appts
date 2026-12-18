@@ -174,6 +174,43 @@ export function spanFor(type, entry) {
   else if (f.fallback && ok(v[f.fallback])) span = { start: v[f.fallback], startField: f.fallback, end: v[f.end], endField: f.end, fromIssued: true };
   return span && span.start <= span.end ? span : null;
 }
+/** Points a period can place on the timeline. Percentages run from the start toward the last date. */
+export const SPAN_MARKS = [
+  { id: 'end', label: 'Last date' },
+  { id: 'start', label: 'Start date' },
+  { id: '25', label: '25% before end date' },
+  { id: '33', label: '33% before end date' },
+  { id: '50', label: '50% before end date' },
+  { id: '66', label: '66% before end date' },
+  { id: '75', label: '75% before end date' },
+];
+export const spanMarkLabel = id => SPAN_MARKS.find(m => m.id === id)?.label || '';
+export function normalizeSpanMarks(ids) {
+  const set = new Set(Array.isArray(ids) ? ids : []);
+  return SPAN_MARKS.map(m => m.id).filter(id => set.has(id));
+}
+/** Chosen timeline points. An entry that has never chosen keeps the start date. */
+export function spanMarksOf(entry) {
+  if (!entry || !Array.isArray(entry.spanMarks)) return ['start'];
+  return normalizeSpanMarks(entry.spanMarks);
+}
+/** A chosen point other than the plain start: the last date, or 25–75% of the way there. */
+export function eventNeedsAttention(doc, ev) {
+  if (!ev) return false;
+  if (ev.spanMark) return ev.spanMark !== 'start';
+  const entry = entryById(doc, ev.entryId), type = typeById(doc, entry?.typeId), span = spanFor(type, entry);
+  return !!(span && ev.fieldId === span.endField && spanMarksOf(entry).includes('end'));
+}
+/** The calendar date for one point. 75% is three quarters of the way from the start to the last date. */
+export function spanMarkDate(span, id) {
+  if (!span || !DATE_RE.test(span.start || '')) return '';
+  if (id === 'start') return span.start;
+  if (!DATE_RE.test(span.end || '')) return '';
+  if (id === 'end') return span.end;
+  const pct = Number(id);
+  if (!pct) return '';
+  return addDays(span.start, Math.round(daysBetween(span.start, span.end) * pct / 100));
+}
 /** The date an entry sits at in lists: the start of its authorization period, else its main date. */
 export function displayDate(type, entry) { return spanFor(type, entry)?.start || primaryDate(type, entry); }
 /** Related dates inside a span: the entry's other dates and entries that link to it (e.g. visits using it). */
@@ -191,19 +228,27 @@ export function spanRelated(doc, entry) {
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+function spanMarkEvent(entry, type, span, id) {
+  const date = spanMarkDate(span, id);
+  if (!DATE_RE.test(date || '')) return null;
+  return {
+    key: `${entry.id}:span:${id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date, end: span.end,
+    fieldId: id === 'end' ? span.endField : span.startField, label: spanMarkLabel(id), primary: id === 'start', span: true, spanMark: id,
+    title: entry.title, tagIds: entry.tagIds || [],
+  };
+}
 export function entryEvents(doc, entry, { spans = true } = {}) {
   const type = typeById(doc, entry.typeId); if (!type) return [];
-  const span = spans ? spanFor(type, entry) : null;
+  const span = spanFor(type, entry);
   const evs = type.fields.filter(f => f.kind === 'date' && DATE_RE.test(entry.values?.[f.id] || '')).map(f => ({
     key: `${entry.id}:${f.id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date: entry.values[f.id], fieldId: f.id,
     label: f.label, primary: f.id === type.primaryDateField, title: entry.title, tagIds: entry.tagIds || [],
   }));
   if (!span) return evs;
-  // One event at the start of the period; the end date (and the issued date it starts from) fold into it.
-  const startF = type.fields.find(f => f.id === span.startField);
-  return [{ key: `${entry.id}:span`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date: span.start, end: span.end, fieldId: span.startField,
-    label: startF?.label || 'Start', primary: true, span: true, title: entry.title, tagIds: entry.tagIds || [] },
-    ...evs.filter(e => e.fieldId !== span.startField && e.fieldId !== span.endField)];
+  const marks = spanMarksOf(entry).map(id => spanMarkEvent(entry, type, span, id)).filter(Boolean);
+  if (!spans) return [...evs, ...marks.filter(m => m.spanMark !== 'start' && m.spanMark !== 'end')];
+  // The period's own start and end fold into the points the person chose. The default point is the start.
+  return [...marks, ...evs.filter(e => e.fieldId !== span.startField && e.fieldId !== span.endField)];
 }
 export function allEvents(doc, { conditionId = '', spans = true } = {}) {
   const live = new Set(doc.conditions.filter(c => c.status !== 'archived').map(c => c.id));

@@ -84,6 +84,32 @@ try:
         ok(tg.get_attribute('aria-expanded') == 'true', 'Space toggles it too'); pg.keyboard.press(' '); pg.wait_for_timeout(200)
         go(pg, '#/upcoming'); pg.wait_for_timeout(200)
         ok('Valid until' in pg.locator('main').text_content(), 'Upcoming still lists the Valid until deadline')
+        # A period can also show its last date, or a point such as 75% of the way, labeled by what the date is.
+        s, end = datetime.date.fromisoformat(REF['issued']), datetime.date.fromisoformat(REF['valid_until'])
+        pct75 = fmt((s + datetime.timedelta(days=round((end - s).days * 0.75))).isoformat())
+        go(pg, '#/timeline'); pg.wait_for_selector('.event[data-id="letter-pt-ref"]')
+        pg.locator('.event[data-id="letter-pt-ref"] [data-span-toggle]').click(); pg.wait_for_timeout(250)
+        pg.locator('.event[data-id="letter-pt-ref"] [data-span-mark="75"]').click(); pg.wait_for_timeout(500)
+        ok(not dialog_open(pg), 'choosing a timeline point does not open the entry')
+        def row_for(label):
+            rows = pg.locator('.event[data-id="letter-pt-ref"]')
+            for i in range(rows.count()):
+                if rows.nth(i).locator('.span-basis').inner_text().strip().lower() == label: return rows.nth(i)
+            return None
+        hit = row_for('75% before end date')
+        start = row_for('start date')
+        ok(hit is not None and pct75 in hit.locator('.span-start').inner_text() and hit.locator('.attn-chip').inner_text() == 'Needs attention' and 'needs-attention' in (hit.get_attribute('class') or ''), f'the 75% point is its own row, labeled, on {pct75}, and marked Needs attention')
+        ok(start is not None and start.locator('.attn-chip').count() == 0, 'the start date stays unmarked')
+        pg.locator('.event[data-id="letter-pt-ref"] [data-span-mark="end"]').first.click(); pg.wait_for_timeout(500)
+        last = row_for('last date')
+        ok(last is not None and UNTIL in last.locator('.span-start').inner_text() and last.locator('.attn-chip').count() == 1, 'the last date is its own row, labeled Last date, and marked Needs attention')
+        go(pg, '#/upcoming'); pg.wait_for_timeout(300)
+        up = pg.locator('.event').filter(has=pg.locator('.span-basis', has_text='75% before end date'))
+        ok(up.count() == 1 and up.locator('.attn-chip').count() == 1, 'Upcoming shows the 75% point with Needs attention')
+        go(pg, '#/timeline'); pg.wait_for_timeout(300)
+        for mid in ('75', 'end'):
+            pg.locator(f'.event[data-id="letter-pt-ref"] [data-span-mark="{mid}"]').first.click(); pg.wait_for_timeout(400)
+        ok(pg.locator('.event[data-id="letter-pt-ref"]').count() == 1, 'clearing the extra points leaves the start date')
         # t81u: deadline-bearing entries (denial Respond by, appeal Deadline) are spans at their own start, in the month-grouped Timeline
         go(pg, '#/timeline'); pg.wait_for_selector('.span-date'); pg.mouse.move(2, 2); pg.wait_for_timeout(300)
         dr = pg.locator('.event[data-id="ins-denied"]')

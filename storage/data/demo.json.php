@@ -1,14 +1,14 @@
 <?php http_response_code(404); exit; ?>
 {
-    "version": 3,
-    "revision": 0,
-    "updatedAt": "2026-11-18T09:58:26+00:00",
+    "version": 4,
+    "revision": 5,
+    "updatedAt": "2026-12-17T08:38:24+00:00",
     "conditions": [
         {
             "id": "cond-knee",
             "name": "Left knee osteoarthritis (sample)",
             "status": "active",
-            "diagnosedOn": "2026-04-22",
+            "diagnosedOn": "2026-04-23",
             "color": "#a4541c",
             "summary": "Synthetic demo condition: ortho follow-ups, physical therapy, and an MRI appeal.",
             "notes": {
@@ -17,8 +17,8 @@
                 "imageIds": []
             },
             "sortOrder": 0,
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00",
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
             "attachments": [
                 {
                     "id": "c605d94a3a6cbd6d161038ffc402e80da006a07b5ac34b859acaa935da0df159.png",
@@ -27,7 +27,7 @@
                     "kind": "image",
                     "bytes": 3618,
                     "label": "imaging",
-                    "addedAt": "2026-10-01T17:00:00+00:00"
+                    "addedAt": "2026-10-02T17:00:00+00:00"
                 }
             ]
         },
@@ -35,7 +35,7 @@
             "id": "cond-skin",
             "name": "Basal cell carcinoma, scalp (sample)",
             "status": "active",
-            "diagnosedOn": "2026-09-04",
+            "diagnosedOn": "2026-09-05",
             "color": "#245e6b",
             "summary": "Synthetic demo condition: biopsy, radiation course, and daily wound care.",
             "notes": {
@@ -44,15 +44,15 @@
                 "imageIds": []
             },
             "sortOrder": 1,
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00",
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
             "attachments": []
         },
         {
             "id": "cond-diabetes",
             "name": "Type 2 diabetes (sample)",
             "status": "active",
-            "diagnosedOn": "2024-06-01",
+            "diagnosedOn": "2024-06-02",
             "color": "#3f6b3a",
             "summary": "Synthetic demo condition: quarterly labs and CGM supplies.",
             "notes": {
@@ -61,8 +61,8 @@
                 "imageIds": []
             },
             "sortOrder": 2,
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00",
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
             "attachments": []
         }
     ],
@@ -299,6 +299,14 @@
                 {
                     "id": "issued",
                     "label": "Issued",
+                    "kind": "date",
+                    "options": [],
+                    "required": false,
+                    "target": ""
+                },
+                {
+                    "id": "valid_from",
+                    "label": "Valid from",
                     "kind": "date",
                     "options": [],
                     "required": false,
@@ -1184,8 +1192,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "doc-pt",
@@ -1206,8 +1215,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-knee-consult",
@@ -1215,14 +1225,14 @@
             "typeId": "visit",
             "title": "Ortho consult",
             "values": {
-                "date": "2026-10-01",
+                "date": "2026-10-02",
                 "time": "9:30 AM",
                 "doctor": "doc-ortho",
                 "visit_kind": "In person",
                 "location": "Example Bone & Joint Clinic",
                 "status": "Completed",
                 "outcome": "X-ray shows moderate narrowing. Start PT; MRI requested.",
-                "follow_up": "2026-11-24"
+                "follow_up": "2026-11-25"
             },
             "tagIds": [],
             "notes": {
@@ -1238,11 +1248,12 @@
                     "kind": "pdf",
                     "bytes": 932,
                     "label": "consultation",
-                    "addedAt": "2026-10-02T17:00:00+00:00"
+                    "addedAt": "2026-10-03T17:00:00+00:00"
                 }
             ],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-knee-follow",
@@ -1250,7 +1261,7 @@
             "typeId": "visit",
             "title": "Ortho follow-up",
             "values": {
-                "date": "2026-11-24",
+                "date": "2026-11-25",
                 "time": "10:15 AM",
                 "doctor": "doc-ortho",
                 "visit_kind": "In person",
@@ -1268,8 +1279,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "letter-pt-ref",
@@ -1279,8 +1291,8 @@
             "values": {
                 "letter_kind": "Referral",
                 "status": "Approved",
-                "issued": "2026-10-03",
-                "valid_until": "2027-01-01",
+                "issued": "2026-10-04",
+                "valid_until": "2027-01-02",
                 "reference": "REF-DEMO-0042",
                 "visits_approved": 12,
                 "doctor": "doc-ortho",
@@ -1295,8 +1307,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "appeal-mri",
@@ -1307,8 +1320,8 @@
                 "insurer": "Sample Health Plan",
                 "case_number": "APL-DEMO-7781",
                 "status": "Submitted",
-                "opened": "2026-10-29",
-                "deadline": "2026-11-30",
+                "opened": "2026-10-30",
+                "deadline": "2026-12-01",
                 "amount": 1850,
                 "contact": "Rep “Taylor” (demo), ext. 204",
                 "visit": "visit-knee-consult",
@@ -1324,8 +1337,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "supply-brace",
@@ -1336,7 +1350,7 @@
                 "supplier": "Demo DME Supply",
                 "quantity": 1,
                 "status": "Delivered",
-                "ordered": "2026-10-09",
+                "ordered": "2026-10-10",
                 "doctor": "doc-ortho",
                 "covered": true
             },
@@ -1347,8 +1361,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "care-pt-home",
@@ -1357,8 +1372,8 @@
             "title": "Home PT exercise set",
             "values": {
                 "care_kind": "PT / OT exercises",
-                "date": "2026-11-17",
-                "next_due": "2026-11-19",
+                "date": "2026-11-18",
+                "next_due": "2026-11-20",
                 "performed_by": "Self",
                 "doctor": "doc-pt",
                 "instructions": "Quad sets 3×10\nStraight-leg raise 3×10\nHeel slides 2×15",
@@ -1371,8 +1386,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "treat-pt",
@@ -1382,8 +1398,8 @@
             "values": {
                 "modality": "Physical therapy",
                 "status": "Active",
-                "start": "2026-10-07",
-                "end": "2026-12-18",
+                "start": "2026-10-08",
+                "end": "2026-12-19",
                 "sessions_planned": 12,
                 "sessions_done": 7,
                 "doctor": "doc-pt",
@@ -1396,8 +1412,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "doc-derm",
@@ -1418,8 +1435,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "doc-radonc",
@@ -1441,8 +1459,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-biopsy",
@@ -1450,7 +1469,7 @@
             "typeId": "visit",
             "title": "Shave biopsy",
             "values": {
-                "date": "2026-09-04",
+                "date": "2026-09-05",
                 "doctor": "doc-derm",
                 "visit_kind": "Procedure",
                 "location": "Sample Skin Center",
@@ -1464,8 +1483,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-rad-consult",
@@ -1473,7 +1493,7 @@
             "typeId": "visit",
             "title": "Radiation planning check",
             "values": {
-                "date": "2026-11-21",
+                "date": "2026-11-22",
                 "time": "2:00 PM",
                 "doctor": "doc-radonc",
                 "visit_kind": "In person",
@@ -1490,8 +1510,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "letter-rad-auth",
@@ -1501,8 +1522,8 @@
             "values": {
                 "letter_kind": "Prior authorization",
                 "status": "Approved",
-                "issued": "2026-10-19",
-                "valid_until": "2026-11-27",
+                "issued": "2026-10-20",
+                "valid_until": "2026-11-28",
                 "reference": "PA-DEMO-5512",
                 "visits_approved": 20,
                 "doctor": "doc-radonc",
@@ -1525,11 +1546,12 @@
                     "kind": "pdf",
                     "bytes": 821,
                     "label": "insurance",
-                    "addedAt": "2026-10-20T17:00:00+00:00"
+                    "addedAt": "2026-10-21T17:00:00+00:00"
                 }
             ],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": "Authorization ends before the radiation course does; the office must request an extension."
         },
         {
             "id": "treat-rad",
@@ -1539,8 +1561,8 @@
             "values": {
                 "modality": "Radiation",
                 "status": "Active",
-                "start": "2026-11-02",
-                "end": "2026-12-02",
+                "start": "2026-11-03",
+                "end": "2026-12-03",
                 "sessions_planned": 20,
                 "sessions_done": 11,
                 "doctor": "doc-radonc",
@@ -1553,8 +1575,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "care-wound",
@@ -1563,8 +1586,8 @@
             "title": "Scalp wound care",
             "values": {
                 "care_kind": "Wound care",
-                "date": "2026-11-18",
-                "next_due": "2026-11-19",
+                "date": "2026-11-19",
+                "next_due": "2026-11-20",
                 "performed_by": "Self",
                 "doctor": "doc-radonc",
                 "instructions": "Rinse with saline, pat dry.\nThin layer of ointment, non-stick pad.",
@@ -1579,8 +1602,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "supply-dressings",
@@ -1591,8 +1615,8 @@
                 "supplier": "Demo Pharmacy",
                 "quantity": 2,
                 "status": "Backordered at pharmacy",
-                "ordered": "2026-11-13",
-                "reorder": "2026-11-27",
+                "ordered": "2026-11-14",
+                "reorder": "2026-11-28",
                 "doctor": "doc-radonc",
                 "covered": false
             },
@@ -1603,8 +1627,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "doc-endo",
@@ -1625,8 +1650,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-a1c",
@@ -1634,7 +1660,7 @@
             "typeId": "visit",
             "title": "Quarterly A1C review",
             "values": {
-                "date": "2026-12-09",
+                "date": "2026-12-10",
                 "time": "8:00 AM",
                 "doctor": "doc-endo",
                 "visit_kind": "Telehealth",
@@ -1647,8 +1673,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-a1c-prev",
@@ -1656,7 +1683,7 @@
             "typeId": "visit",
             "title": "Quarterly A1C review",
             "values": {
-                "date": "2026-09-09",
+                "date": "2026-09-10",
                 "doctor": "doc-endo",
                 "visit_kind": "Telehealth",
                 "status": "Completed",
@@ -1669,8 +1696,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "supply-cgm",
@@ -1681,8 +1709,8 @@
                 "supplier": "Sample Diabetes Direct",
                 "quantity": 1,
                 "status": "Delivered",
-                "ordered": "2026-11-06",
-                "reorder": "2026-12-04",
+                "ordered": "2026-11-07",
+                "reorder": "2026-12-05",
                 "doctor": "doc-endo",
                 "covered": true
             },
@@ -1693,8 +1721,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "appeal-cgm",
@@ -1705,7 +1734,7 @@
                 "insurer": "Sample Health Plan",
                 "case_number": "APL-DEMO-3301",
                 "status": "Won",
-                "opened": "2026-07-21",
+                "opened": "2026-07-22",
                 "amount": 960,
                 "call_log": "Approved after endocrinology letter."
             },
@@ -1718,8 +1747,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "event-wound-worse",
@@ -1727,7 +1757,7 @@
             "typeId": "clinical_event",
             "title": "Wound edge redder and weeping",
             "values": {
-                "date": "2026-11-16",
+                "date": "2026-11-17",
                 "what_changed": "More redness around the treated area and clear drainage overnight (synthetic).",
                 "severity": "Moderate",
                 "visit": "visit-rad-consult",
@@ -1751,11 +1781,12 @@
                     "kind": "image",
                     "bytes": 3545,
                     "label": "progress",
-                    "addedAt": "2026-11-16T17:00:00+00:00"
+                    "addedAt": "2026-11-17T17:00:00+00:00"
                 }
             ],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": "Redness and clear drainage increased overnight; ask at the planning check whether this needs a culture."
         },
         {
             "id": "event-knee-swelling",
@@ -1763,7 +1794,7 @@
             "typeId": "clinical_event",
             "title": "Knee swelling after stairs",
             "values": {
-                "date": "2026-11-09",
+                "date": "2026-11-10",
                 "what_changed": "Swelling after a long stair day; settled with ice in 24 h.",
                 "severity": "Mild",
                 "doctor": "doc-pt",
@@ -1776,8 +1807,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "ins-mri-denied",
@@ -1785,12 +1817,12 @@
             "typeId": "insurance_event",
             "title": "MRI prior authorization denied",
             "values": {
-                "date": "2026-10-27",
+                "date": "2026-10-28",
                 "event_kind": "Denied",
                 "reference": "DEN-DEMO-1203",
                 "amount": 1850,
                 "appeal": "appeal-mri",
-                "respond_by": "2026-11-30"
+                "respond_by": "2026-12-01"
             },
             "tagIds": [
                 "tag-billing"
@@ -1801,8 +1833,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "ins-rad-approved",
@@ -1810,7 +1843,7 @@
             "typeId": "insurance_event",
             "title": "Radiation authorization approved",
             "values": {
-                "date": "2026-10-20",
+                "date": "2026-10-21",
                 "event_kind": "Approved",
                 "reference": "PA-DEMO-5512",
                 "letter": "letter-rad-auth"
@@ -1824,8 +1857,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "disrupt-machine",
@@ -1833,10 +1867,10 @@
             "typeId": "disruption",
             "title": "Radiation machine down for repair",
             "values": {
-                "date": "2026-11-12",
+                "date": "2026-11-13",
                 "what_happened": "Clinic called: treatment unit offline for maintenance (synthetic).",
                 "impact": "Equipment down",
-                "rescheduled_to": "2026-11-20",
+                "rescheduled_to": "2026-11-21",
                 "treatment": "treat-rad",
                 "resolved": false
             },
@@ -1849,8 +1883,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "disrupt-cancel",
@@ -1858,10 +1893,10 @@
             "typeId": "disruption",
             "title": "Telehealth visit cancelled by clinic",
             "values": {
-                "date": "2026-11-04",
+                "date": "2026-11-05",
                 "what_happened": "Provider out sick; visit moved.",
                 "impact": "Rescheduled",
-                "rescheduled_to": "2026-12-09",
+                "rescheduled_to": "2026-12-10",
                 "visit": "visit-a1c",
                 "resolved": true
             },
@@ -1872,8 +1907,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-auth-1",
@@ -1884,8 +1920,8 @@
                 "agency": "Sample Home Health Agency",
                 "discipline": "Wound care nurse",
                 "visits_authorized": 6,
-                "start": "2026-10-09",
-                "end": "2026-11-08",
+                "start": "2026-10-10",
+                "end": "2026-11-09",
                 "reference": "HH-DEMO-1101",
                 "status": "Used up",
                 "insurance_event": "ins-hh-approved"
@@ -1899,8 +1935,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "ins-hh-approved",
@@ -1908,7 +1945,7 @@
             "typeId": "insurance_event",
             "title": "Home health nursing approved (6 visits)",
             "values": {
-                "date": "2026-10-08",
+                "date": "2026-10-09",
                 "event_kind": "Approved",
                 "reference": "HH-DEMO-1101"
             },
@@ -1921,8 +1958,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v1",
@@ -1930,7 +1968,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-10",
+                "date": "2026-10-11",
                 "time": "10:00 AM",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
@@ -1943,8 +1981,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v2",
@@ -1952,7 +1991,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-13",
+                "date": "2026-10-14",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Completed"
@@ -1964,8 +2003,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v3",
@@ -1973,7 +2013,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-16",
+                "date": "2026-10-17",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Completed"
@@ -1985,8 +2025,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v4",
@@ -1994,7 +2035,7 @@
             "typeId": "hh_visit",
             "title": "Dressing change",
             "values": {
-                "date": "2026-10-18",
+                "date": "2026-10-19",
                 "authorization": "hh-auth-1",
                 "outcome": "Missed: nurse unavailable"
             },
@@ -2005,8 +2046,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v5",
@@ -2014,7 +2056,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-20",
+                "date": "2026-10-21",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Completed"
@@ -2026,8 +2068,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v6",
@@ -2035,7 +2078,7 @@
             "typeId": "hh_visit",
             "title": "Dressing change",
             "values": {
-                "date": "2026-10-23",
+                "date": "2026-10-24",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Missed: patient at clinic"
@@ -2047,8 +2090,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v7",
@@ -2056,7 +2100,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-27",
+                "date": "2026-10-28",
                 "nurse": "Nurse Lee Example, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Completed"
@@ -2068,8 +2112,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v8",
@@ -2077,7 +2122,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-10-30",
+                "date": "2026-10-31",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-1",
                 "outcome": "Completed"
@@ -2089,8 +2134,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-ev-waiting",
@@ -2098,11 +2144,11 @@
             "typeId": "hh_event",
             "title": "Visits paused until insurance approves more",
             "values": {
-                "date": "2026-10-31",
+                "date": "2026-11-01",
                 "event_kind": "Waiting for further approval",
                 "contact": "Agency scheduler (demo)",
                 "authorization": "hh-auth-1",
-                "follow_up": "2026-11-03"
+                "follow_up": "2026-11-04"
             },
             "tagIds": [
                 "tag-follow-up"
@@ -2113,8 +2159,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v9",
@@ -2122,7 +2169,7 @@
             "typeId": "hh_visit",
             "title": "Dressing change",
             "values": {
-                "date": "2026-11-02",
+                "date": "2026-11-03",
                 "authorization": "hh-auth-1",
                 "outcome": "Missed: waiting for insurance approval"
             },
@@ -2133,8 +2180,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-ev-case-mgr",
@@ -2142,7 +2190,7 @@
             "typeId": "hh_event",
             "title": "Called the home health case manager",
             "values": {
-                "date": "2026-11-04",
+                "date": "2026-11-05",
                 "event_kind": "Spoke to home health case manager",
                 "contact": "Case manager Sam Demo",
                 "authorization": "hh-auth-1"
@@ -2154,8 +2202,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-auth-2",
@@ -2166,8 +2215,8 @@
                 "agency": "Sample Home Health Agency",
                 "discipline": "Wound care nurse",
                 "visits_authorized": 5,
-                "start": "2026-11-06",
-                "end": "2026-12-06",
+                "start": "2026-11-07",
+                "end": "2026-12-07",
                 "reference": "HH-DEMO-1188",
                 "status": "Approved",
                 "letter": "letter-hh-auth-2",
@@ -2182,8 +2231,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "letter-hh-auth-2",
@@ -2193,8 +2243,8 @@
             "values": {
                 "letter_kind": "Prior authorization",
                 "status": "Approved",
-                "issued": "2026-11-05",
-                "valid_until": "2026-12-06",
+                "issued": "2026-11-06",
+                "valid_until": "2026-12-07",
                 "reference": "HH-DEMO-1188",
                 "visits_approved": 5
             },
@@ -2207,8 +2257,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v10",
@@ -2216,7 +2267,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-11-07",
+                "date": "2026-11-08",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-2",
                 "outcome": "Completed"
@@ -2228,8 +2279,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v11",
@@ -2237,7 +2289,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-11-10",
+                "date": "2026-11-11",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-2",
                 "outcome": "Completed"
@@ -2249,8 +2301,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v12",
@@ -2258,7 +2311,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-11-14",
+                "date": "2026-11-15",
                 "nurse": "Nurse Lee Example, RN",
                 "authorization": "hh-auth-2",
                 "outcome": "Completed"
@@ -2270,8 +2323,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "hh-v13",
@@ -2279,7 +2333,7 @@
             "typeId": "hh_visit",
             "title": "Wound check and dressing change",
             "values": {
-                "date": "2026-11-20",
+                "date": "2026-11-21",
                 "time": "11:00 AM",
                 "nurse": "Nurse Pat Sample, RN",
                 "authorization": "hh-auth-2",
@@ -2294,8 +2348,9 @@
                 "imageIds": []
             },
             "attachments": [],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         },
         {
             "id": "visit-lab",
@@ -2303,7 +2358,7 @@
             "typeId": "visit",
             "title": "Fasting lab draw",
             "values": {
-                "date": "2026-09-07",
+                "date": "2026-09-08",
                 "time": "7:30 AM",
                 "visit_kind": "Lab work",
                 "location": "Sample Lab Services",
@@ -2326,11 +2381,12 @@
                     "kind": "pdf",
                     "bytes": 975,
                     "label": "lab",
-                    "addedAt": "2026-09-08T17:00:00+00:00"
+                    "addedAt": "2026-09-09T17:00:00+00:00"
                 }
             ],
-            "createdAt": "2026-11-18T09:58:26+00:00",
-            "updatedAt": "2026-11-18T09:58:26+00:00"
+            "createdAt": "2026-11-19T13:30:05+00:00",
+            "updatedAt": "2026-11-19T13:30:05+00:00",
+            "highlight": ""
         }
     ],
     "tags": [
@@ -2403,5 +2459,76 @@
         }
     ],
     "filters": [],
+    "highlights": [
+        {
+            "id": "hl-demo-biopsy",
+            "conditionId": "cond-skin",
+            "title": "Shave biopsy (sample)",
+            "summary": "Pathology: nodular basal cell carcinoma (synthetic).",
+            "detail": "The shave biopsy result recorded on the visit reads \"nodular basal cell carcinoma\" (synthetic demo data).",
+            "quote": "Pathology: nodular basal cell carcinoma (synthetic).",
+            "date": "2026-09-05",
+            "sourceEntryId": "visit-biopsy",
+            "links": [
+                {
+                    "text": "nodular basal cell carcinoma",
+                    "entryId": "visit-biopsy"
+                }
+            ],
+            "sourceFileId": "",
+            "certainty": "documented",
+            "caveat": "",
+            "origin": "ai",
+            "sortOrder": 0,
+            "createdAt": "2026-11-18T17:00:00+00:00",
+            "updatedAt": "2026-11-18T17:00:00+00:00"
+        },
+        {
+            "id": "hl-demo-auth",
+            "conditionId": "cond-skin",
+            "title": "Radiation authorization (sample)",
+            "summary": "PA-DEMO-5512 covers 20 sessions but ends before the course does.",
+            "detail": "The authorization is valid until 2026-11-28; the treatment course is planned to end 2026-12-03.",
+            "quote": "Service: superficial radiation therapy, 20 sessions",
+            "date": "2026-10-20",
+            "sourceEntryId": "letter-rad-auth",
+            "links": [
+                {
+                    "text": "PA-DEMO-5512",
+                    "entryId": "letter-rad-auth"
+                }
+            ],
+            "sourceFileId": "2f5ab8f7f6d56071b83be5d52a826658f3274c8fcf61fc500ef23065feae7c50.pdf",
+            "certainty": "documented",
+            "caveat": "",
+            "origin": "ai",
+            "sortOrder": 1,
+            "createdAt": "2026-11-18T17:00:00+00:00",
+            "updatedAt": "2026-11-18T17:00:00+00:00"
+        },
+        {
+            "id": "hl-demo-wound",
+            "conditionId": "cond-skin",
+            "title": "Wound change (sample)",
+            "summary": "Redder wound edge with clear drainage overnight.",
+            "detail": "",
+            "quote": "",
+            "date": "2026-11-17",
+            "sourceEntryId": "event-wound-worse",
+            "links": [
+                {
+                    "text": "clear drainage",
+                    "entryId": "event-wound-worse"
+                }
+            ],
+            "sourceFileId": "8fb6af5fb194c2afa6427df48aa40dad4a9c260f2da28cb9a2cfa2b40a391433.png",
+            "certainty": "uncertain",
+            "caveat": "Reported at home; not yet examined by the clinic.",
+            "origin": "ai",
+            "sortOrder": 2,
+            "createdAt": "2026-11-18T17:00:00+00:00",
+            "updatedAt": "2026-11-18T17:00:00+00:00"
+        }
+    ],
     "demoSeed": true
 }

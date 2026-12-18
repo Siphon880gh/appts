@@ -250,6 +250,15 @@ ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 
 foreach (['ok', 'need-scan', ''] as $st) ok(apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => $st]]])['entries'][0]['docState'] === $st, "document state '$st' accepted");
 throws(function () use ($ds) { apply_ops($ds, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e1', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'docState' => 'faxed']]]); }, 'unknown document state rejected');
 ok(($fx['entries'][0]['docState'] ?? null) === '', 'entries without a document state store an empty one');
+// Timeline points on a period: absent means the start date; a list is the chosen points, in order.
+$sm = apply_ops(new_doc(), [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c1', 'name' => 'Heel']], ['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up', 'values' => ['date' => '2026-12-01']]]]);
+ok(!array_key_exists('spanMarks', $sm['entries'][0]), 'an entry with no timeline choice does not store one');
+$sm2 = apply_ops($sm, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up', 'values' => ['date' => '2026-12-01'], 'spanMarks' => ['75', 'end', '75', 'start']]]]);
+ok($sm2['entries'][0]['spanMarks'] === ['end', 'start', '75'], 'timeline dates keep last, start, and 75% in order');
+ok(apply_ops($sm2, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up', 'values' => []]]])['entries'][0]['spanMarks'] === ['end', 'start', '75'], 'an edit that omits timeline dates keeps them');
+ok(apply_ops($sm2, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'Follow-up', 'values' => [], 'spanMarks' => []]]])['entries'][0]['spanMarks'] === [], 'clearing timeline dates stores none');
+throws(function () use ($sm) { apply_ops($sm, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'spanMarks' => ['10']]]]); }, 'unknown timeline date rejected');
+throws(function () use ($sm) { apply_ops($sm, [['op' => 'put', 'kind' => 'entry', 'value' => ['id' => 'e-span', 'conditionId' => 'c1', 'typeId' => 'visit', 'title' => 'F', 'values' => [], 'spanMarks' => 'start']]]); }, 'timeline dates must be a list');
 // Saved views keep status filters (t82u), known states only.
 $vw = apply_ops(new_doc(), [['op' => 'put', 'kind' => 'filter', 'value' => ['id' => 'view-x-1', 'kind' => 'view', 'name' => 'Scans', 'depIds' => ['pending', 'nope', 'pending', ''], 'docIds' => ['need-scan', 5]]]]);
 $vv = array_values(array_filter($vw['filters'], function ($f) { return $f['id'] === 'view-x-1'; }))[0];

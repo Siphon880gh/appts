@@ -149,6 +149,7 @@ export function openEntryForm(entry, { typeId, conditionId } = {}) {
     <div class="field-grid"><div class="wide"><label for="entry-title">${esc(type.titleLabel || 'Title')} <span class="req" aria-hidden="true">*</span></label><input id="entry-title" name="title" required maxlength="200" value="${esc(entry?.title)}" autofocus></div>
     <div class="wide"><label for="entry-condition">Condition</label><select id="entry-condition" name="conditionId">${conditions.map(c => `<option value="${esc(c.id)}"${condOptionAttrs(c)}${c.id === condId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
     ${type.fields.map(f => fieldInput(f, entry?.values?.[f.id], condId, type.id)).join('')}</div>
+    ${S.spanFields(type) ? `<fieldset class="span-marks"><legend>Show on the timeline</legend><p class="fine">Pick the start, the last date, or a point between them. 75% is three quarters of the way from the start to the last date. The entry is labeled with that basis, for example “75% before end date”.</p>${S.SPAN_MARKS.map(m => `<label class="check"><input type="checkbox" name="spanMarks" value="${m.id}"${S.spanMarksOf(entry || {}).includes(m.id) ? ' checked' : ''}> ${esc(m.label)}</label>`).join('')}</fieldset>` : ''}
     ${S.retiredValues(type, entry || { values: {} }).length ? `<div class="retired"><h3>Kept from removed fields</h3><p class="fine">These values stay with the entry. Restore the field on the Entry types page to edit them.</p>${S.retiredValues(type, entry).map(r => `<div><b>${esc(r.field.label)}:</b> ${esc(S.displayValue(doc, r.field, r.value))}</div>`).join('')}</div>` : ''}
     <div class="form-section key-hl-field"><label for="entry-highlight"><span class="hl-star" aria-hidden="true">★</span> Key highlight <small class="muted">— one line that stands out on this event in every list</small></label><textarea id="entry-highlight" name="highlight" rows="2" maxlength="2000" placeholder="The single most important fact about this event">${esc(entry?.highlight)}</textarea></div>
     <div class="form-section">${tagPickerHTML('entry-tags')}</div>
@@ -173,6 +174,7 @@ export function openEntryForm(entry, { typeId, conditionId } = {}) {
       try {
         const values = readValues(form, type);
         const draft = { ...(entry || { id: S.newId('entry') }), typeId: type.id, conditionId: form.elements.conditionId.value, title: form.elements.title.value.trim(), values: { ...(entry?.values || {}), ...values } };
+        if (S.spanFields(type)) draft.spanMarks = S.normalizeSpanMarks([...form.querySelectorAll('input[name=spanMarks]:checked')].map(i => i.value));
         const problems = S.validateEntry(doc, type, draft);
         if (problems.length) throw Error(problems.join(' '));
         const { tagIds, newTags } = tags(), { attachments, newLabels } = zone.value();
@@ -196,6 +198,15 @@ function backlinkDetail(b) {
   const bits = [date ? S.formatDate(date, { month: 'short', day: 'numeric', year: 'numeric' }) : '', typeof status === 'string' ? status : ''].filter(Boolean);
   return bits.length ? ` · ${esc(bits.join(' · '))}` : '';
 }
+function timelineDatesHTML(type, entry) {
+  const span = S.spanFor(type, entry);
+  if (!span) return '';
+  const rows = S.spanMarksOf(entry).map(id => {
+    const date = S.spanMarkDate(span, id);
+    return S.DATE_RE.test(date || '') ? `<li><time datetime="${esc(date)}">${esc(S.formatDate(date))}</time> ${esc(S.spanMarkLabel(id))}</li>` : '';
+  }).join('');
+  return rows ? `<div class="form-section"><h3>On the timeline</h3><ul class="span-mark-list">${rows}</ul></div>` : '';
+}
 export function openEntryDetail(id) {
   const doc = store.doc, entry = S.entryById(doc, id);
   if (!entry) return notice('That entry no longer exists.');
@@ -212,6 +223,7 @@ export function openEntryDetail(id) {
     ${entry.typeId === S.HH.auth ? hhPanel(entry) : ''}
     ${tipHTML(entry, { block: true })}
     ${rows ? `<dl class="values">${rows}</dl>` : '<p class="muted">No details filled in yet.</p>'}
+    ${timelineDatesHTML(type, entry)}
     ${retired.length ? `<div class="retired"><h3>Kept from removed fields</h3><dl class="values">${retired.map(r => `<dt>${esc(r.field.label)}</dt><dd>${esc(S.displayValue(doc, r.field, r.value))}</dd>`).join('')}</dl></div>` : ''}
     ${tagsFor(entry).length ? `<p class="chips">${tagsFor(entry).map(tagChip).join('')}</p>` : ''}
     ${entry.notes?.html || entry.notes?.text ? `<div class="form-section"><h3>Notes</h3><div class="note-content">${noteHTML(entry.notes)}</div></div>` : ''}

@@ -393,6 +393,16 @@ function clean_dependency($v): string {
     if (!in_array($v, DEPENDENCY_STATES, true)) fail('Unknown date status.');
     return $v;
 }
+const SPAN_MARKS = ['end', 'start', '25', '33', '50', '66', '75'];
+function clean_span_marks($v): array {
+    if (!is_array($v)) fail('Timeline dates must be a list.');
+    $out = [];
+    foreach ($v as $id) {
+        if (!is_string($id) || !in_array($id, SPAN_MARKS, true)) fail('Unknown timeline date.');
+        if (!in_array($id, $out, true)) $out[] = $id;
+    }
+    return array_values(array_filter(SPAN_MARKS, function ($id) use ($out) { return in_array($id, $out, true); }));
+}
 
 function clean_entry(array $v, ?array $old, array $doc): array {
     $conditionId = valid_id($v['conditionId'] ?? null);
@@ -432,7 +442,7 @@ function clean_entry(array $v, ?array $old, array $doc): array {
     foreach (is_array($v['tagIds'] ?? null) ? $v['tagIds'] : [] as $id) {
         if (is_string($id) && find_index($doc['tags'], $id) !== null && !in_array($id, $tagIds, true)) $tagIds[] = $id;
     }
-    return [
+    $entry = [
         'id' => valid_id($v['id'] ?? null),
         'conditionId' => $conditionId,
         'typeId' => $typeId,
@@ -451,6 +461,10 @@ function clean_entry(array $v, ?array $old, array $doc): array {
         'createdAt' => $old['createdAt'] ?? gmdate('c'),
         'updatedAt' => gmdate('c'),
     ];
+    // Timeline points for a period. Absent means "the start date". An empty list means none.
+    if (array_key_exists('spanMarks', $v)) $entry['spanMarks'] = clean_span_marks($v['spanMarks']);
+    elseif (is_array($old) && is_array($old['spanMarks'] ?? null)) $entry['spanMarks'] = clean_span_marks($old['spanMarks']);
+    return $entry;
 }
 
 /** Apply a batch of operations. Order matters: tags and types before the entries that use them. */

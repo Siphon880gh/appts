@@ -15,16 +15,25 @@ import { store, save, put } from './store.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const openSpans = new Set();
 const daysLeft = end => { const n = S.daysBetween(S.today(), end); return n === 0 ? 'ends today' : `${n} day${n === 1 ? '' : 's'} left`; };
-/** The right-hand date of a tile for an authorization period. */
-export function spanHTML(doc, entry, span, { key = entry.id } = {}) {
+function spanMarkButtons(entry, span) {
+  const on = new Set(S.spanMarksOf(entry));
+  return `<div class="span-show"><small>Show on the timeline</small><span class="span-mark-row">${S.SPAN_MARKS.map(m => {
+    const needsEnd = m.id !== 'start' && !span.end;
+    return `<span class="span-mark${on.has(m.id) ? ' on' : ''}" role="button" tabindex="0" data-span-mark="${esc(m.id)}" data-span-entry="${esc(entry.id)}" aria-pressed="${on.has(m.id) ? 'true' : 'false'}"${needsEnd ? ' aria-disabled="true" title="Add the last date first"' : ''}>${esc(m.label)}</span>`;
+  }).join('')}</span></div>`;
+}
+/** The right-hand date of a tile for an authorization period. `mark` is the point this row is showing. */
+export function spanHTML(doc, entry, span, { key = entry.id, mark = '' } = {}) {
   const open = openSpans.has(key), t = S.today();
+  const shown = mark ? (S.spanMarkDate(span, mark) || span.start) : span.start;
   const active = span.start <= t && (!span.end || span.end >= t), ended = span.end && span.end < t;
   const related = S.spanRelated(doc, entry);
   const word = ['letter', 'hh_auth'].includes(entry.typeId) ? 'Active' : 'Open';
   const state = active ? `<span class="span-state active">${word}${span.end ? ` · ${daysLeft(span.end)}` : ''}</span>` : ended ? '<span class="span-state ended">Ended</span>' : '<span class="span-state future">Not started</span>';
-  return `<span class="span-date${open ? ' open' : ''}" data-span="${esc(key)}"><span class="span-line"><span class="span-toggle" role="button" tabindex="0" data-span-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Show'} the full date range" title="${open ? 'Collapse to the start date' : 'Show the full date range'}">–</span><time class="span-start" datetime="${esc(span.start)}">${esc(S.formatDate(span.start))}</time><span class="span-full">${span.end ? `&nbsp;–&nbsp;<time datetime="${esc(span.end)}">${esc(S.formatDate(span.end))}</time>` : '&nbsp;– no end date'}</span></span>
-    <span class="span-sub">${span.fromIssued ? '<small>from Issued</small> ' : ''}${state}</span>
-    <span class="span-related">${related.length ? `<ul>${related.map(r => `<li><time datetime="${esc(r.date)}">${esc(S.formatDate(r.date))}</time> ${esc(r.label)}</li>`).join('')}</ul>` : '<small>No other dates in this period.</small>'}</span></span>`;
+  const basis = mark ? S.spanMarkLabel(mark) : `Timeline: ${S.spanMarksOf(entry).map(S.spanMarkLabel).join(', ')}`;
+  return `<span class="span-date${open ? ' open' : ''}" data-span="${esc(key)}"><span class="span-line"><span class="span-toggle" role="button" tabindex="0" data-span-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Show'} the full date range" title="${open ? 'Collapse to the start date' : 'Show the full date range'}">–</span><time class="span-start" datetime="${esc(shown)}">${esc(S.formatDate(shown))}</time><span class="span-full">${span.end ? `&nbsp;–&nbsp;<time datetime="${esc(span.end)}">${esc(S.formatDate(span.end))}</time>` : '&nbsp;– no end date'}</span></span>
+    <span class="span-sub">${basis ? `<small class="span-basis">${esc(basis)}</small>` : ''}${span.fromIssued ? '<small>from Issued</small> ' : ''}${state}</span>
+    <span class="span-related">${spanMarkButtons(entry, span)}${related.length ? `<ul>${related.map(r => `<li><time datetime="${esc(r.date)}">${esc(S.formatDate(r.date))}</time> ${esc(r.label)}</li>`).join('')}</ul>` : '<small>No other dates in this period.</small>'}</span></span>`;
 }
 
 let shown = { slot: '', id: '', at: 0 };
@@ -68,6 +77,16 @@ export function slotDetail(slot, entry) {
   return d.id ? `<dt>${c.title}</dt><dd class="detail-${c.cls}"><span class="st ${c.cls} ${c.cls}-${esc(d.id)} show"><span class="st-btn ${c.cls}-btn" aria-hidden="true">${c.icon(d.id)}</span><span class="st-label ${c.cls}-label">${esc(d.label)}</span></span> <small class="muted">${esc(d.help)}</small></dd>` : '';
 }
 
+async function toggleSpanMark(el) {
+  if (el.getAttribute('aria-disabled') === 'true') return;
+  const id = el.dataset.spanMark, entry = S.entryById(store.doc, el.dataset.spanEntry);
+  if (!entry || !S.spanMarkLabel(id)) return;
+  const cur = S.spanMarksOf(entry);
+  const next = S.normalizeSpanMarks(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]);
+  const label = S.spanMarkLabel(id);
+  await save([put('entry', { ...entry, spanMarks: next })], cur.includes(id) ? `Timeline will no longer show ${label}.` : `Timeline will show ${label}.`);
+  document.querySelector(`[data-span-mark="${CSS.escape(id)}"][data-span-entry="${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true });
+}
 async function cycle(slot, id) {
   const c = SLOTS[slot], e = S.entryById(store.doc, id); if (!e) return;
   const next = c.next(e[c.key]);
@@ -104,9 +123,10 @@ function showPop(anchor) {
 }
 export function hideDepPop() { if (pop) pop.hidden = true; popFor = null; popSticky = false; }
 
-const control = t => t?.closest?.('[data-st-cycle],[data-span-toggle],[data-st-info]');
+const control = t => t?.closest?.('[data-st-cycle],[data-span-toggle],[data-span-mark],[data-st-info]');
 function act(el) {
   if (el.dataset.stCycle) return cycle(el.dataset.stCycle, el.dataset[el.dataset.stCycle === 'dep' ? 'depCycle' : 'docstCycle']);
+  if (el.dataset.spanMark) return toggleSpanMark(el);
   if (el.dataset.spanToggle) return toggleSpan(el);
   // A click pins the explainer (hover may already show it); a second click on the same (i) closes it.
   if (el.dataset.stInfo) { if (popFor === el && popSticky && !pop.hidden) return hideDepPop(); showPop(el); popSticky = true; }
