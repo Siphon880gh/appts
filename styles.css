@@ -184,6 +184,22 @@ input[type=color]{padding:2px;height:38px;width:56px}
 .month h3{font-size:14px;font-family:var(--body);text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);border-bottom:1px solid var(--ink);padding-bottom:8px;margin-bottom:0;display:flex;justify-content:space-between}
 .today-marker{display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#1f5f99;margin:4px 0}
 .today-marker:after{content:'';flex:1;border-top:2px solid var(--accent)}
+/* This week + What's next (Conditions; replaces the old Upcoming page) */
+.agenda{display:grid;gap:26px}
+.agenda-head{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-bottom:12px}
+.agenda-head h3{font-size:20px;margin:0}
+.agenda-head h3 small{font:600 12px var(--body);color:var(--muted);margin-left:6px}
+.agenda-group{margin-bottom:18px}
+.agenda-group:last-child{margin-bottom:0}
+.agenda-group h4{font-size:12px;font-family:var(--body);text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);border-bottom:1px solid var(--ink);padding-bottom:6px;margin:0;display:flex;justify-content:space-between;gap:10px}
+.agenda-group h4 small{font-size:11px;letter-spacing:.4px;text-transform:none;font-weight:600;margin-left:4px}
+.agenda-empty{margin:10px 0 0;font-size:14px}
+.agenda-more{margin-top:12px}
+.agenda.compact{gap:20px}
+.agenda.compact .agenda-head{margin-bottom:8px}
+.agenda.compact .agenda-head h3{font-size:16px}
+.agenda.compact .agenda-seg{display:flex;width:100%}
+.agenda.compact .agenda-seg button{flex:1;padding:5px 6px;font-size:12px}
 /* Condition workspace */
 .breadcrumb{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin-bottom:18px}
 .condition-head{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:24px;flex-wrap:wrap}

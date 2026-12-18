@@ -1,5 +1,6 @@
 // Appts: condition-organized medical-visit tracker. Hash views (#/, #/c/<id>, #/timeline,
-// #/upcoming, #/queued, #/documents, #/types) keep the current view across reloads; the server has no router.
+// #/queued, #/documents, #/types) keep the current view across reloads; the server has no router.
+// The old #/upcoming page now lives on Conditions as This week + What's next; that hash lands there.
 import { api, AuthError } from './api.js';
 import * as S from './schema.js';
 import * as D from './documents.js';
@@ -18,6 +19,7 @@ import { moreMenuHTML, fitHeader } from './moreMenu.js';
 import { queueing, withPending } from './outbox.js';
 import { googleCalendarHTML, bindGoogleCalendar } from './googleCalendar.js';
 import { renderQueued, queueAction, lateCount } from './queuePage.js';
+import { agendaHTML, agendaAction } from './agenda.js';
 
 const app = document.querySelector('#app');
 const ui = {
@@ -44,7 +46,7 @@ function renderChrome() {
   const late = lateCount(), lateBadge = late ? `<span class="nav-late" aria-hidden="true">${late}</span>` : '';
   // Queued stands out from the other links: a sky-blue outlined pill with a checklist icon.
   const qIcon = '<svg class="nav-q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l1.6 1.6L8.5 5"/><path d="M4 13.5l1.6 1.6L8.5 12"/><path d="M12 7h8M12 14h8M4.5 19.5h.01M12 19.5h8"/></svg>';
-  nav.innerHTML = [['', 'Conditions'], ['upcoming', 'Upcoming'], ['timeline', 'Timeline'], ['queued', 'Queued', lateBadge, qIcon], ['documents', 'Documents'], ['types', 'Entry types']].map(([v, l, extra = '', icon = '']) => `<a href="#/${v}"${current(v)}${icon ? ' class="nav-queued"' : ''}${extra ? ` title="${late} late" aria-label="${l}, ${late} late"` : ''}>${icon}${l}${extra}</a>`).join('');
+  nav.innerHTML = [['', 'Conditions'], ['timeline', 'Timeline'], ['queued', 'Queued', lateBadge, qIcon], ['documents', 'Documents'], ['types', 'Entry types']].map(([v, l, extra = '', icon = '']) => `<a href="#/${v}"${current(v)}${icon ? ' class="nav-queued"' : ''}${extra ? ` title="${late} late" aria-label="${l}, ${late} late"` : ''}>${icon}${l}${extra}</a>`).join('');
   // Offline mode at the far left of the navbar with a thin rule (t21u); account and demo options behind "…" (t19u).
   // When the row has no room, the Offline group moves into the "…" menu (fitHeader).
   slot.innerHTML = `${offline.chromeHTML()}<span class="nav-sep" aria-hidden="true"></span>`;
@@ -129,14 +131,11 @@ function allScopeHTML(doc, conds, q) {
     body = `<div class="empty"><h2>Start with a condition</h2><p class="muted">Add a diagnosis you're being seen for, like “Left knee osteoarthritis”. Then add its doctors, visits, referrals, appeals, supplies, care, treatments, and documents under it.</p><button class="primary" type="button" data-action="add-condition">+ Add your first condition</button></div>`;
   } else {
     const hh = S.homeHealthAuths(doc);
-    const next = S.upcoming(doc, { limit: 6, onePerEntry: true });
     const hhHTML = hh.length ? `<section class="hh-overview" aria-labelledby="hh-h"><h2 id="hh-h">Home health for all conditions</h2><div class="hh-grid">${hh.map(a => hhPanel(a.entry, { compact: true })).join('')}</div></section>` : '';
-    const nextHTML = next.length
-      ? `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Next up for all conditions</h2><ul class="event-list">${next.map(ev => eventRow(ev)).join('')}</ul><p class="fine" style="margin:10px 0 0"><a href="#/upcoming">See everything upcoming →</a></p></section>`
-      : '<p class="muted">Nothing upcoming for all conditions.</p>';
+    const nextHTML = `<section class="next-up" aria-labelledby="next-up-h"><h2 id="next-up-h">Coming up for all conditions</h2>${agendaHTML()}</section>`;
     body = `${hhHTML}${nextHTML}`;
   }
-  return `<section class="scope-block" aria-labelledby="scope-all-h"><div class="section-heading"><h2 id="scope-all-h">For all conditions</h2></div><p class="scope-note">Search, home health, and next up cover every condition. Choose a condition above to limit these sections to that one.</p>${search}${body}</section>`;
+  return `<section class="scope-block" aria-labelledby="scope-all-h"><div class="section-heading"><h2 id="scope-all-h">For all conditions</h2></div><p class="scope-note">Search, home health, this week, and what's next cover every condition. Choose a condition above to limit these sections to that one.</p>${search}${body}</section>`;
 }
 function renderOverview() {
   const doc = store.doc, conds = liveConditions(), q = ui.overviewQuery;
@@ -148,7 +147,7 @@ function renderOverview() {
 
 // ---- condition workspace --------------------------------------------------------------
 function scopeStick(c) {
-  return `<div class="scope-stick" style="--cond-color:${esc(c.color)}"><span class="scope-stick-swatch" aria-hidden="true"></span><span class="scope-stick-text"><small>Filtered to one condition</small><b>${esc(c.name)}</b></span><span class="scope-stick-note">Home health, next up, and records below are only this condition.</span><a href="#/">All conditions</a></div>`;
+  return `<div class="scope-stick" style="--cond-color:${esc(c.color)}"><span class="scope-stick-swatch" aria-hidden="true"></span><span class="scope-stick-text"><small>Filtered to one condition</small><b>${esc(c.name)}</b></span><span class="scope-stick-note">Home health, this week, what's next, and records below are only this condition.</span><a href="#/">All conditions</a></div>`;
 }
 function renderCondition(id) {
   const doc = store.doc, c = doc.conditions.find(x => x.id === id);
@@ -168,7 +167,6 @@ function renderCondition(id) {
     return `<section class="type-section" id="sec-${esc(t.id)}"><div class="section-heading"><h2>${typeBadge(t)} ${esc(t.name)} <small>${list.length}</small></h2>${t.archived ? '<span class="badge archived">Archived type</span>' : `<button type="button" data-action="add-entry" data-id="${esc(t.id)}">+ Add ${esc(t.singular.toLowerCase())}</button>`}</div><ul class="entry-list">${list.map(entryRow).join('')}</ul></section>`;
   }).join('');
   const unused = S.activeTypes(doc).filter(t => !all.some(e => e.typeId === t.id));
-  const next = S.upcoming(doc, { conditionId: id, limit: 5, onePerEntry: true });
   const hhCond = S.homeHealthAuths(doc, { conditionId: id });
   const scopeName = esc(c.name);
   const resolved = c.status === 'resolved', resolvedWhen = resolved && c.resolvedOn ? S.formatDate(c.resolvedOn) : '';
@@ -193,7 +191,7 @@ function renderCondition(id) {
       ${unused.length ? `<div class="rule"><h3>Add another kind of record</h3><div class="add-more">${unused.map(t => `<button type="button" data-action="add-entry" data-id="${esc(t.id)}">${typeBadge(t, 'sm')} ${esc(t.singular)}</button>`).join('')}</div></div>` : ''}
     </div><aside>
       ${hhCond.length ? `<section aria-labelledby="cond-hh"><h2 id="cond-hh">Home health for ${scopeName}</h2>${hhCond.map(a => hhPanel(a.entry, { compact: true, showCondition: false })).join('')}</section>` : ''}
-      <section aria-labelledby="cond-next"><h2 id="cond-next">Next up for ${scopeName}</h2>${next.length ? `<ul class="event-list">${next.map(ev => eventRow(ev, { compact: true })).join('')}</ul>` : `<p class="muted">Nothing upcoming for ${scopeName}.</p>`}</section>
+      <section aria-labelledby="cond-next"><h2 id="cond-next">Coming up for ${scopeName}</h2>${agendaHTML({ conditionId: id, scope: c.name, compact: true })}</section>
       <section aria-labelledby="cond-notes"><div class="section-heading"><h2 id="cond-notes">Notes for ${scopeName}</h2><button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit</button></div>${c.notes?.html || c.notes?.text ? `<div class="note-content">${noteHTML(c.notes)}</div>` : '<p class="muted">No notes yet.</p>'}${c.attachments?.length ? `<h2 style="margin-top:14px">Documents for ${scopeName}</h2>${attachmentsHTML(c.attachments)}` : ''}</section>
       ${all.length === 0 ? `<section><button type="button" class="danger" data-action="delete-condition" data-id="${esc(c.id)}">Delete this empty condition</button></section>` : ''}
     </aside></div></section>`;
@@ -202,7 +200,7 @@ function renderCondition(id) {
   bindGoogleCalendar();
 }
 
-// ---- timeline + upcoming -----------------------------------------------------------------
+// ---- timeline ---------------------------------------------------------------------------
 function timelineEvents() {
   const t = ui.timeline, today = S.today();
   let events = S.allEvents(store.doc, { conditionId: t.conditionId });
@@ -272,15 +270,6 @@ function renderTimeline() {
   document.querySelector('#tl-cond').onchange = e => { t.conditionId = e.target.value; renderTimeline(); };
   bindSearch('tl-search', v => { t.query = v; });
 }
-// Saved views (t27u): named filter sets on the Timeline. One click restores types, tags, the
-// Disruptions toggle, condition, and range; clicking the active one again turns it off (t45u).
-function renderUpcoming() {
-  const doc = store.doc, today = S.today(), events = S.upcoming(doc);
-  const groups = [['Today', e => e.date === today], ['Next 7 days', e => e.date > today && e.date <= S.addDays(today, 7)], ['Next 30 days', e => e.date > S.addDays(today, 7) && e.date <= S.addDays(today, 30)], ['Later', e => e.date > S.addDays(today, 30)]];
-  app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">What's coming</p><h1>Upcoming</h1><p class="muted">Appointments, follow-ups, care due, authorizations expiring, appeal deadlines, and reorders, soonest first.</p></div></div>
-    ${events.length ? groups.map(([title, test]) => { const list = events.filter(test); return list.length ? `<section class="month"><h3><span>${title}</span><span>${plural(list.length, 'item')}</span></h3><ul class="event-list">${list.map(ev => eventRow(ev)).join('')}</ul></section>` : ''; }).join('') : '<div class="empty"><h2>Nothing upcoming</h2><p class="muted">Add a visit with a date, or a follow-up date, and it shows here.</p></div>'}`;
-}
-
 // ---- documents ---------------------------------------------------------------------------
 function renderDocuments() {
   const doc = store.doc, d = ui.docs, all = D.documentList(doc);
@@ -313,9 +302,9 @@ function render() {
   if (!store.account) return renderLogin();
   renderChrome();
   const { view, id } = route();
+  if (view === 'upcoming') { history.replaceState(null, '', '#/'); return render(); } // old bookmarks
   if (view === 'c') renderCondition(id);
   else if (view === 'timeline') renderTimeline();
-  else if (view === 'upcoming') renderUpcoming();
   else if (view === 'documents') renderDocuments();
   else if (view === 'types') app.innerHTML = renderTypes();
   else if (view === 'queued') app.innerHTML = renderQueued();
@@ -359,6 +348,7 @@ async function action(name, id, el) {
     case 'add-entry': return openEntryForm(null, { typeId: id, conditionId: route().id });
     case 'goto-condition': closeDialog(); location.hash = `#/c/${id}`; return;
     case 'add-condition': return openConditionForm(null);
+    case 'agenda-back': case 'agenda-ahead': agendaAction(name, id); return;
     case 'cond-panel': if (ui.condPanel !== id) { ui.condPanel = id; render(); } return;
     case 'cond-panel-clear': ui.condPanel = ''; return render();
     case 'toggle-resolve': {

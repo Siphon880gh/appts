@@ -159,6 +159,27 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   console.log('PASS: next-up dedupe.');
 }
 {
+  // This week + What's next (Conditions page; replaces Upcoming). TODAY 2026-11-17 is a Tuesday.
+  eq([S.weekStart(TODAY), S.weekStart('2026-11-15'), S.weekStart('2026-11-21')], ['2026-11-15', '2026-11-15', '2026-11-15'], 'weeks start on Sunday');
+  const all = S.allEvents(demo, { spans: false });
+  const a = S.agenda(demo, { from: TODAY });
+  eq(a.weeks.map(w => [w.start, w.end]), [['2026-11-15', '2026-11-21']], 'default: this week only');
+  eq(a.weeks[0].events, all.filter(e => e.date >= '2026-11-15' && e.date <= '2026-11-21'), 'this week keeps its past days');
+  eq(a.bands.map(b => b.days), [30], 'default reaches 30 days');
+  ok(a.bands[0].events.every(e => e.date > '2026-11-21' && e.date <= '2026-12-17'), 'next 30 days starts after this week');
+  const b3 = S.agenda(demo, { from: TODAY, back: 3 });
+  eq(b3.weeks.map(w => w.ago), [3, 2, 1, 0], 'three weeks back, oldest first');
+  eq(b3.weeks[0].start, '2026-10-25', 'three weeks back starts on that Sunday');
+  const full = S.agenda(demo, { from: TODAY, ahead: 'all' });
+  eq(full.bands.map(b => b.days), [30, 60, 90, Infinity], 'All adds every band, then Later');
+  eq(full.bands.flatMap(b => b.events), all.filter(e => e.date > '2026-11-21'), 'bands cover everything after this week once, in order');
+  eq(full.more, { count: 0, step: null, stepCount: 0 }, 'nothing past All');
+  const later = all.filter(e => e.date > '2026-12-17').length;
+  eq([a.more.count, a.more.step], [later, 60], '30 days says how much is past it and offers 60');
+  eq(S.agenda(demo, { from: TODAY, ahead: 90 }).more.step, 'all', '90 days offers All next');
+  console.log('PASS: this week + what\'s next.');
+}
+{
   // G29/G30: built-in status fields allow free text; the disruption type is "Other care disruptions".
   const dis = S.typeById(demo, 'disruption');
   ok(dis.name === 'Other care disruptions' && dis.singular === 'Other care disruption', 'disruption type renamed');

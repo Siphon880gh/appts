@@ -39,7 +39,7 @@ function offline_plan(string $account, array $doc): array {
         ['url' => 'api.php?action=thumbs', 'bytes' => 2000],
     ];
     $thumbs = thumb_versions($account);
-    $views = ['index.php#/', 'index.php#/upcoming', 'index.php#/timeline', 'index.php#/documents', 'index.php#/types'];
+    $views = ['index.php#/', 'index.php#/timeline', 'index.php#/documents', 'index.php#/types'];
 
     $conditions = [];
     $all = [];

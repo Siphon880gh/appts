@@ -9,7 +9,7 @@ By Weng (Weng Fei Fung)
 
 **Appointments and insurance getting out of hand?** Some conditions mean many visits, scans, and insurance back-and-forth, for you or someone you care for. Appts keeps the appointments, insurance, and progress for each condition in one place.
 
-Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. A timeline and an upcoming view show everything that's dated, **Queued** keeps the calls, refills, and forms you need to keep doing (and turns them red when they're late), and a Documents area collects every uploaded PDF and image.
+Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. The Conditions page shows this week and what's next, the timeline shows everything that's dated, **Queued** keeps the calls, refills, and forms you need to keep doing (and turns them red when they're late), and a Documents area collects every uploaded PDF and image.
 
 The design keeps the accountability app's training-log look (navy ink, warm paper, condensed headings) with a sky-blue accent. It aims for patient-portal clarity: what's next, who you're seeing, and whether referrals and appeals are on track. The design rules are in [.impeccable.md](.impeccable.md).
 
@@ -43,9 +43,17 @@ Only `password_hash()` values are stored (in `includes/accounts.php`, overridden
 
 ## Conditions overview
 
-**Next up** lists the soonest dated item for each record across all your conditions. Each condition card counts its records by type and shows what's next. The search box searches doctors, visits, reference numbers, and notes.
+The **Conditions** panel sits at the top: pick All or one condition. **Google Calendar** follows, collapsed until you open it (that choice is remembered on this device). Below that, the search box searches doctors, visits, reference numbers, and notes, and **Coming up** answers what's happening now and next. (This replaces the old Upcoming page; old `#/upcoming` links open Conditions.)
 
-![Overview with Next up and three condition cards](docs/screenshots/overview.png)
+- **This week** is the current Sunday–Saturday week, including the days already past, with a **Today** line. Choose **2 weeks back** or **3 weeks back** to also see the weeks before it.
+- **What's next** starts after this week. It shows the **next 30 days** at first; widen it to **60 days**, **90 days**, or **All**, or use the button under the list, which says how many more items the next step adds. Items are grouped as Next 30 days, Next 60 days, Next 90 days, and Later.
+- Every deadline is its own row (for example a letter's *Valid until*), the same as the timeline's reminders.
+- On a condition's page the same section sits in the sidebar, limited to that condition. The range you pick carries between pages while the app is open.
+
+Each condition card counts its records by type and shows what's next.
+
+![Overview with Coming up and three condition cards](docs/screenshots/overview.png)
+![Coming up: This week and What's next](docs/screenshots/coming-up.png)
 
 ## A condition's workspace
 
@@ -100,7 +108,7 @@ Existing accounts get the three types automatically (document version 3, appende
 
 An authorization or referral shows at the **start** of the period it covers, not at its expiry: the date reads **–Nov 4**. The hyphen is a button (click, tap, Enter, or Space): it expands the row to the whole range, **Nov 4 – Feb 4, 2027**, with an *Active · N days left* / *Not started* / *Ended* badge and the related dates (the letter's other dates, the visit it covers, home health visits that use it). Click it again to collapse back to the start date. It stays open while you move around the app.
 
-The period runs from **Valid from** to **Valid until** on a letter (from **Start** to **End** on a home health authorization). When a letter has no Valid from, the row starts at its recorded **Issued** date and says *from Issued*; nothing is written to the record. Upcoming and Next up still list *Valid until* as its own deadline. Printing shows every range in full.
+The period runs from **Valid from** to **Valid until** on a letter (from **Start** to **End** on a home health authorization). When a letter has no Valid from, the row starts at its recorded **Issued** date and says *from Issued*; nothing is written to the record. Coming up on the Conditions page still lists *Valid until* as its own deadline. Printing shows every range in full.
 
 Deadlines work the same way: an insurance event with **Respond by** runs from its notice **Date**, and an appeal with a **Deadline** runs from its **Opened** date (any type with a Valid until, Respond by, or Deadline date and its own start date). It sits at the start ("–Nov 9, 2026") and expands to "Nov 9, 2026 – Jan 13, 2027 · Open · 55 days left". Without a start date there is no span, and the entry is listed under Need your input instead.
 
@@ -110,15 +118,15 @@ Letters gained the optional **Valid from** date with document version 4 (added r
 
 On **Entry types**, a type with a start and a last date can turn on **Show timeline adjustment**, **Spawn timeline**, or both. Leave both off and the period stays at its start date, as above. Letters, appeals, insurance events, and home health authorizations qualify, and so does a type of your own that has a start date plus Valid until, Respond by, or Deadline.
 
-**Show timeline adjustment.** On the entry (or from the expanded date range on the timeline) choose the **last date**, the **start date**, or **25%**, **33%**, **50%**, **66%**, or **75%** of the way from the start to the last date. 75% is three quarters of the way across the period. The row is labeled with that basis, for example **75% before end date**. A point other than the start is marked **Needs attention**. The period's own start and last date fold into the rows you picked, and Upcoming still lists the deadline itself.
+**Show timeline adjustment.** On the entry (or from the expanded date range on the timeline) choose the **last date**, the **start date**, or **25%**, **33%**, **50%**, **66%**, or **75%** of the way from the start to the last date. 75% is three quarters of the way across the period. The row is labeled with that basis, for example **75% before end date**. A point other than the start is marked **Needs attention**. The period's own start and last date fold into the rows you picked, and Coming up still lists the deadline itself.
 
-**Spawn timeline.** Add as many extra events as you need at those same points, including more than one at the same point. Each has its own note, such as "Call the plan about this authorization". Each one is its own row on the timeline and in Upcoming, labeled **Reminder · 75% before end date**, and marked **Needs attention**. Use them as follow-up reminders, for example when an authorization is running out. A percent or the last date waits until that last date is filled in.
+**Spawn timeline.** Add as many extra events as you need at those same points, including more than one at the same point. Each has its own note, such as "Call the plan about this authorization". Each one is its own row on the timeline and in Coming up, labeled **Reminder · 75% before end date**, and marked **Needs attention**. Use them as follow-up reminders, for example when an authorization is running out. A percent or the last date waits until that last date is filled in.
 
 Turning a switch off hides that behavior. What you already chose stays on the entry, and comes back if you turn the switch on again.
 
 ### Problem / Resolved
 
-On **Entry types**, any type can turn on **Problem / Resolved**. Letters, appeals, insurance events, and home health authorizations start with it on. Each entry then shows a **Problem** badge with a chevron, beside the title on the timeline, in Upcoming, and on the condition page. The chevron opens a popover under the badge, the same way a condition's status opens its resolved date. The date in that popover is labeled **Resolve**. Under it, **Associated Information** holds **Notes**, **Links**, and **Files/Docs**.
+On **Entry types**, any type can turn on **Problem / Resolved**. Letters, appeals, insurance events, and home health authorizations start with it on. Each entry then shows a **Problem** badge with a chevron, beside the title on the timeline, in Coming up, and on the condition page. The chevron opens a popover under the badge, the same way a condition's status opens its resolved date. The date in that popover is labeled **Resolve**. Under it, **Associated Information** holds **Notes**, **Links**, and **Files/Docs**.
 
 Set **Resolved** to a date and the flag becomes **Resolved** with that date. Clear the date and it is a problem again. The popover also keeps **notes**, **links** (http or https), and **files** with that resolution. Those stay if you clear the date. The entry's detail shows them too, and the files are listed with the entry on the Documents page.
 
@@ -150,7 +158,7 @@ Once the date has passed, the tip says the window ended. Tips show on the tile, 
 
 ### Date status
 
-Every tile on the Timeline, Upcoming, Next up, and condition pages has a small status icon for dates that depend on something else, such as a pending PET scan or radiology results. Click or tap the icon (or press Enter on it) to cycle the status without opening the entry:
+Every tile on the Timeline, Coming up, and condition pages has a small status icon for dates that depend on something else, such as a pending PET scan or radiology results. Click or tap the icon (or press Enter on it) to cycle the status without opening the entry:
 
 | Icon | Status | Meaning |
 | --- | --- | --- |
@@ -189,7 +197,7 @@ With no status, both icons stay visible on every tile as dark dashed outlines. A
 
 A task can optionally name a **condition**; the row then links to it. Deleting a condition only unlinks its tasks. Tasks save and sync like every other record, Offline mode included: done marks made offline and on the server are both kept.
 
-## Timeline and Upcoming
+## Timeline
 
 The timeline groups events by month and marks today. Filter by condition, past or upcoming, text, **entry type** (chips show only the types that appear in the timeline), and **one or more tags**. Type chips combine with OR; tag chips with AND.
 
@@ -221,7 +229,6 @@ To change what it includes, turn it on and choose **Edit Disruption mode**. Ever
 Turn on any mix of type chips, tag chips, Disruptions, a condition, and past/upcoming, then choose **+ Save current view** and give it a name. It appears as a ★ chip in the **Saved views** row; one click brings back exactly those filters, and **×** deletes the view (entries are not affected). Views are saved per account and sync like any other change, Offline mode included. Deleting a tag removes it from saved views.
 
 ![Timeline filtered to the Follow-up needed tag](docs/screenshots/timeline-filtered.png)
-![Upcoming view](docs/screenshots/upcoming.png)
 
 ### Condition descriptions
 
@@ -357,4 +364,4 @@ Appts is a personal record-keeper, not a medical device or an official health re
 
 ## Dates
 
-Every date that has a relative label (timeline, Next up, documents, condition cards, home health) shows the date first, e.g. "Sep 11, 2026 · 11:00 AM", with "68 days ago" / "In 14 days" / "Today" in smaller muted text below it, in one `<time datetime>` element.
+Every date that has a relative label (timeline, Coming up, documents, condition cards, home health) shows the date first, e.g. "Sep 11, 2026 · 11:00 AM", with "68 days ago" / "In 14 days" / "Today" in smaller muted text below it, in one `<time datetime>` element.

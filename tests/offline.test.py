@@ -61,7 +61,7 @@ try:
     ok(all(u in urls for u in ['./', 'index.php', 'styles.css', 'js/app.js', 'js/offline.js', f"manifest.php?v={plan['version']}"]), 'plan lists the shell: page, styles, every module, manifest (G41)')
     ok(all(x['bytes'] > 0 for x in plan['shell']), 'every shell item has a byte size')
     ok([d['url'] for d in plan['data']] == ['api.php?action=session', 'api.php?action=data', 'api.php?action=images', 'api.php?action=files', 'api.php?action=thumbs'], 'plan lists the account data through the API (G41)')
-    ok({'index.php#/', 'index.php#/timeline', 'index.php#/upcoming', 'index.php#/documents', 'index.php#/types'} <= set(plan['views']) and sum(v.startswith('index.php#/c/') for v in plan['views']) == len(plan['conditions']) == 3, 'plan lists a URL for every view, one per condition (G41)')
+    ok({'index.php#/', 'index.php#/timeline', 'index.php#/documents', 'index.php#/types'} <= set(plan['views']) and sum(v.startswith('index.php#/c/') for v in plan['views']) == len(plan['conditions']) == 3, 'plan lists a URL for every view, one per condition (G41)')
     ups = [u for c in plan['conditions'] for u in c['uploads']]
     ok(ups and all(u['bytes'] > 0 and u['url'] == f"api.php?action=file&id={u['id']}" for u in ups), 'uploads are listed per condition with byte sizes')
     ok(all(len({u['id'] for u in c['uploads']}) == len(c['uploads']) for c in plan['conditions']) and plan['estimate']['uploads'] == len({u['id'] for u in ups}), 'uploads are deduplicated, and the estimate counts each once')
@@ -187,7 +187,7 @@ try:
         for url in ['index.php', 'index.php?from=bookmark&v=3', '']:
             pg.goto(base + url); pg.wait_for_selector('.condition-card', timeout=10000)
         ok(True, 'index.php and index.php?anything open the saved app page (nearest saved page)')
-        views = ['#/', '#/upcoming', '#/timeline', '#/documents', '#/types'] + [f"#/c/{c['id']}" for c in plan['conditions']]
+        views = ['#/', '#/timeline', '#/documents', '#/types'] + [f"#/c/{c['id']}" for c in plan['conditions']]
         for v in views:
             pg.evaluate(f"location.hash = '{v}'"); pg.wait_for_timeout(250)
             text = pg.locator('#app').inner_text()

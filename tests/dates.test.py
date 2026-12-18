@@ -83,8 +83,8 @@ try:
         ok(tg.get_attribute('aria-expanded') == 'false' and not dialog_open(pg), 'Enter collapses it back to the start date (entry not opened)')
         pg.keyboard.press(' '); pg.wait_for_timeout(300)
         ok(tg.get_attribute('aria-expanded') == 'true', 'Space toggles it too'); pg.keyboard.press(' '); pg.wait_for_timeout(200)
-        go(pg, '#/upcoming'); pg.wait_for_timeout(200)
-        ok('Valid until' in pg.locator('main').text_content(), 'Upcoming still lists the Valid until deadline')
+        go(pg, '#/'); pg.click('.next-up [data-action=agenda-ahead][data-id=all]'); pg.wait_for_timeout(200)
+        ok('Valid until' in pg.locator('.next-up').text_content(), "What's next (All) still lists the Valid until deadline")
         # A period can also show its last date, or a point such as 75% of the way, labeled by what the date is.
         # Show timeline adjustment stays off until the entry type turns it on.
         s, end = datetime.date.fromisoformat(REF['issued']), datetime.date.fromisoformat(REF['valid_until'])
@@ -113,9 +113,9 @@ try:
         pg.locator('.event[data-id="letter-pt-ref"] [data-span-mark="end"]').first.click(); pg.wait_for_timeout(500)
         last = row_for('last date')
         ok(last is not None and UNTIL in last.locator('.span-start').inner_text() and last.locator('.attn-chip').count() == 1, 'the last date is its own row, labeled Last date, and marked Needs attention')
-        go(pg, '#/upcoming'); pg.wait_for_timeout(300)
-        up = pg.locator('.event').filter(has=pg.locator('.span-basis', has_text='75% before end date'))
-        ok(up.count() == 1 and up.locator('.attn-chip').count() == 1, 'Upcoming shows the 75% point with Needs attention')
+        go(pg, '#/'); pg.wait_for_timeout(300)
+        up = pg.locator('.next-up .event').filter(has=pg.locator('.span-basis', has_text='75% before end date'))
+        ok(up.count() == 1 and up.locator('.attn-chip').count() == 1, "What's next shows the 75% point with Needs attention")
         go(pg, '#/timeline'); pg.wait_for_timeout(300)
         for mid in ('75', 'end'):
             pg.locator(f'.event[data-id="letter-pt-ref"] [data-span-mark="{mid}"]').first.click(); pg.wait_for_timeout(400)

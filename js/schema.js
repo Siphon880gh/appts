@@ -317,6 +317,42 @@ export function upcoming(doc, { from = today(), conditionId = '', limit = Infini
     .filter(e => !onePerEntry || (!seen.has(e.entryId) && seen.add(e.entryId)))
     .slice(0, limit);
 }
+/** Sunday that starts the week holding this date. */
+export function weekStart(date) {
+  const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() - d.getDay()); return today(d);
+}
+export const AGENDA_BACK = [0, 2, 3];
+export const AGENDA_AHEAD = [30, 60, 90, 'all'];
+/**
+ * The Conditions page's "This week" and "What's next" (replaces the old Upcoming page).
+ * weeks: this calendar week (Sun–Sat), plus `back` earlier weeks, oldest first, past days included.
+ * bands: after this week, in 30/60/90-day steps from today, then Later; `ahead` caps how far it reaches.
+ * more: how many items sit past the cap, and how many the next step would add.
+ */
+export function agenda(doc, { from = today(), back = 0, ahead = 30, conditionId = '' } = {}) {
+  const events = allEvents(doc, { conditionId, spans: false });
+  const ws = weekStart(from), weekEnd = addDays(ws, 6);
+  const weeks = [];
+  for (let i = back; i >= 0; i--) {
+    const start = addDays(ws, -7 * i), end = addDays(start, 6);
+    weeks.push({ ago: i, start, end, events: events.filter(e => e.date >= start && e.date <= end) });
+  }
+  const future = events.filter(e => e.date > weekEnd);
+  const cap = ahead === 'all' ? Infinity : Number(ahead) || 30;
+  const edges = [30, 60, 90, Infinity];
+  const bands = [];
+  let lo = weekEnd;
+  for (const days of edges) {
+    const hi = days === Infinity ? '9999-12-31' : addDays(from, days);
+    if (days <= cap) bands.push({ days, from: addDays(lo, 1), to: hi, events: future.filter(e => e.date > lo && e.date <= hi) });
+    lo = hi;
+  }
+  const reach = cap === Infinity ? '9999-12-31' : addDays(from, cap);
+  const hidden = future.filter(e => e.date > reach);
+  const step = AGENDA_AHEAD[AGENDA_AHEAD.indexOf(cap === Infinity ? 'all' : cap) + 1];
+  const stepReach = step === undefined ? reach : step === 'all' ? '9999-12-31' : addDays(from, step);
+  return { weekStart: ws, weekEnd, weeks, bands, more: { count: hidden.length, step: step ?? null, stepCount: hidden.filter(e => e.date <= stepReach).length } };
+}
 /** Types that actually appear in these events, in definition order (archived included if present). */
 export function timelineTypes(doc, events) {
   const present = new Set(events.map(e => e.typeId));
