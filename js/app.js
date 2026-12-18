@@ -21,6 +21,8 @@ import { googleCalendarHTML, bindGoogleCalendar } from './googleCalendar.js';
 const app = document.querySelector('#app');
 const ui = {
   overviewQuery: '',
+  condPanel: '',
+  resolveOpen: new Set(),
   condition: { id: '', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' },
   timeline: { conditionId: '', range: 'all', typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '', disruptions: false, disEdit: false, moreOpen: false },
   docs: { kinds: new Set(), labelIds: new Set(), conditionId: '', query: '', group: 'label' },
@@ -73,26 +75,43 @@ function conditionCard(c, current = false) {
   const stats = S.conditionStats(store.doc, c.id), doc = store.doc;
   const hls = S.highlightsFor(doc, c.id), files = [...(c.attachments || []), ...doc.entries.filter(e => e.conditionId === c.id).flatMap(e => e.attachments || [])];
   const ic = itemIcons({ highlight: hls.length ? `${hls[0].title}: ${hls[0].summary}${hls.length > 1 ? ` (+${hls.length - 1} more)` : ''}` : '', heading: 'Clinical significance', gallery: `condition:${c.id}`, attachments: [...new Map(files.map(a => [a.id, a])).values()] });
-  return `<article class="condition-card${current ? ' is-current' : ''}" data-open-condition="${esc(c.id)}" style="--cond-color:${esc(c.color)}"><div><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${current ? ' <span class="badge current">Showing</span>' : ''}${c.diagnosedOn ? ` <small class="muted">since ${esc(S.formatDate(c.diagnosedOn, { month: 'short', year: 'numeric' }))}</small>` : ''}</div><h2><a href="#/c/${esc(c.id)}"${current ? ' aria-current="page"' : ''}${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${condNameHTML(c)}</a>${ic.html}</h2>${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
+  const resolved = c.status === 'resolved';
+  const when = resolved && c.resolvedOn ? S.formatDate(c.resolvedOn) : '';
+  const diagnosed = c.diagnosedOn ? `<small class="muted">since ${esc(S.formatDate(c.diagnosedOn, { month: 'short', year: 'numeric' }))}</small>` : '';
+  // The status badge opens the resolved-date editor; Showing sits right after it, before the dates (like the All card).
+  const open = ui.resolveOpen.has(c.id), editorId = `resolve-${c.id}`;
+  const badge = `<button type="button" class="badge status-toggle ${esc(resolved ? 'resolved' : c.status)}" data-action="toggle-resolve" data-id="${esc(c.id)}" aria-expanded="${open}" aria-controls="${esc(editorId)}" title="${resolved ? 'Change or clear the resolved date' : 'Mark resolved'}">${esc(resolved ? 'Resolved' : c.status)}</button>`;
+  const status = `${badge}${current ? '<span class="badge current">Showing</span>' : ''}${when ? `<strong class="resolved-when">${esc(when)}</strong>` : ''}${diagnosed}`;
+  return `<article class="condition-card${current ? ' is-current' : ''}${resolved ? ' is-resolved' : ''}" data-open-condition="${esc(c.id)}" style="--cond-color:${esc(c.color)}"><div class="card-status">${status}</div><h2><a href="#/c/${esc(c.id)}"${current ? ' aria-current="page"' : ''}${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${condNameHTML(c)}</a>${ic.html}</h2>${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
     <ul class="type-counts" aria-label="Records">${stats.counts.map(x => `<li>${typeBadge(x.type, 'sm')}<span>${x.count} ${esc(x.count === 1 ? x.type.singular : x.type.name)}</span></li>`).join('') || '<li class="muted">No entries yet</li>'}</ul>
-    <div class="card-next"><strong>Next up</strong>${cardNext(stats.next)}</div></article>`;
+    <div class="card-next"><strong>Next up</strong>${cardNext(stats.next)}</div>
+    <label class="card-resolve" id="${esc(editorId)}"${open ? '' : ' hidden'}><span>${resolved ? 'Resolved on' : 'Mark resolved'}</span><input type="date" data-resolve="${esc(c.id)}" value="${esc(c.resolvedOn || '')}" aria-label="${esc(`Resolved date for ${c.name}`)}"></label></article>`;
 }
 function allConditionCard(current) {
   const doc = store.doc, next = S.upcoming(doc, { limit: 1, onePerEntry: true })[0];
-  return `<article class="condition-card all-card${current ? ' is-current' : ''}" data-open-condition="all" style="--cond-color:var(--navy)"><div><span class="badge">all</span>${current ? ' <span class="badge current">Showing</span>' : ''} <small class="muted">${plural(liveConditions().length, 'active condition')}</small></div><h2><a href="#/"${current ? ' aria-current="page"' : ''}>All conditions</a></h2>
+  const live = liveConditions(), resolvedN = live.filter(c => c.status === 'resolved').length;
+  const count = resolvedN ? `${live.length - resolvedN} active · ${resolvedN} resolved` : plural(live.length, 'active condition');
+  return `<article class="condition-card all-card${current ? ' is-current' : ''}" data-open-condition="all" style="--cond-color:var(--navy)"><div><span class="badge">all</span>${current ? ' <span class="badge current">Showing</span>' : ''} <small class="muted">${count}</small></div><h2><a href="#/"${current ? ' aria-current="page"' : ''}>All conditions</a></h2>
     <p class="summary">Every condition together. Sections under the calendar follow this card.</p>
     <ul class="type-counts" aria-label="Records"><li><span>${plural(doc.entries.length, 'record')}</span></li></ul>
     <div class="card-next"><strong>Next up</strong>${cardNext(next)}</div></article>`;
 }
 function conditionSelectionHTML(currentId) {
-  const doc = store.doc, conds = liveConditions();
+  const doc = store.doc, live = liveConditions(), filter = ui.condPanel;
+  const matches = c => filter === 'resolved' ? c.status === 'resolved' : filter === 'active' ? c.status !== 'resolved' : true;
+  const conds = live.filter(matches);
   const current = currentId ? doc.conditions.find(c => c.id === currentId) : null;
   const archived = doc.conditions.filter(c => c.status === 'archived');
-  const extra = current && current.status === 'archived' ? conditionCard(current, true) : '';
+  const extraArchived = current && current.status === 'archived' ? conditionCard(current, true) : '';
+  const extraFiltered = current && current.status !== 'archived' && !matches(current) ? conditionCard(current, true) : '';
   const archivedLine = archived.length ? `<p class="fine cond-archived">Archived: ${archived.map(c => `<a href="#/c/${esc(c.id)}"${c.id === currentId ? ' aria-current="page"' : ''}>${condNameHTML(c)}</a>`).join(', ')}</p>` : '';
-  return `<section class="cond-select" aria-labelledby="cond-select-h"><div class="section-heading"><h2 id="cond-select-h">Conditions</h2><span class="muted">${conds.length ? plural(conds.length, 'active condition') : 'None yet'}</span></div>
+  const activeN = live.filter(c => c.status !== 'resolved').length, resolvedN = live.length - activeN;
+  const countLabel = !live.length ? 'None yet' : filter === 'resolved' ? plural(conds.length, 'resolved condition') : filter === 'active' ? plural(conds.length, 'active condition') : plural(live.length, 'condition');
+  const filters = `<div class="cond-panel-tools"><div class="segmented" role="group" aria-label="Filter conditions"><button type="button" data-action="cond-panel" data-id="active" aria-pressed="${filter === 'active'}">Active<span class="count">${activeN}</span></button><button type="button" data-action="cond-panel" data-id="resolved" aria-pressed="${filter === 'resolved'}">Resolved<span class="count">${resolvedN}</span></button></div>${filter ? '<button type="button" class="link" data-action="cond-panel-clear">Clear filter</button>' : ''}</div>`;
+  const empty = filter && !conds.length ? `<p class="fine cond-filter-empty">${filter === 'resolved' ? 'No resolved conditions.' : 'No active conditions.'}</p>` : '';
+  return `<section class="cond-select" aria-labelledby="cond-select-h"><div class="section-heading"><h2 id="cond-select-h">Conditions</h2>${filters}<span class="muted">${countLabel}</span></div>
     <p class="fine cond-select-note">Select All or one condition. The calendar is next, then the sections for that choice.</p>
-    <div class="condition-grid">${allConditionCard(!currentId)}${conds.map(c => conditionCard(c, c.id === currentId)).join('')}${extra}</div>${archivedLine}</section>`;
+    <div class="condition-grid">${allConditionCard(!currentId)}${conds.map(c => conditionCard(c, c.id === currentId)).join('')}${extraFiltered}${extraArchived}${empty}</div>${archivedLine}</section>`;
 }
 function allScopeHTML(doc, conds, q) {
   const search = `<div class="scope-search">${searchBox('overview-search', q, 'Search all conditions', 'Search doctors, visits, reference numbers, notes…')}</div>`;
@@ -143,9 +162,13 @@ function renderCondition(id) {
   const next = S.upcoming(doc, { conditionId: id, limit: 5, onePerEntry: true });
   const hhCond = S.homeHealthAuths(doc, { conditionId: id });
   const scopeName = esc(c.name);
+  const resolved = c.status === 'resolved', resolvedWhen = resolved && c.resolvedOn ? S.formatDate(c.resolvedOn) : '';
+  const eyebrowBits = [];
+  if (!resolved) eyebrowBits.push(`<span class="badge ${esc(c.status)}">${esc(c.status)}</span>`);
+  if (c.diagnosedOn) eyebrowBits.push(`Diagnosed ${esc(S.formatDate(c.diagnosedOn))}`);
   app.innerHTML = `${conditionSelectionHTML(id)}${googleCalendarHTML()}<section class="scope-block" aria-labelledby="cond-scope-kicker cond-scope-name"><p class="scope-kicker" id="cond-scope-kicker">For this condition</p>
     <nav class="breadcrumb" aria-label="Breadcrumb"><a href="#/">← All conditions</a></nav>
-    <div class="condition-head" style="border-bottom-color:${esc(c.color)}"><div><p class="eyebrow"><span class="badge ${esc(c.status)}">${esc(c.status)}</span>${c.diagnosedOn ? ` · Diagnosed ${esc(S.formatDate(c.diagnosedOn))}` : ''}</p><h1 id="cond-scope-name">${condNameHTML(c)}</h1>${c.summary ? `<p class="muted" style="margin:0">${esc(c.summary)}</p>` : ''}</div>
+    <div class="condition-head${resolved ? ' is-resolved' : ''}" style="border-bottom-color:${resolved ? '#2f5228' : esc(c.color)}"><div>${resolved ? `<p class="cond-resolved-banner">${resolvedWhen ? `Resolved ${esc(resolvedWhen)}` : 'Resolved'}</p>` : ''}${eyebrowBits.length ? `<p class="eyebrow">${eyebrowBits.join(' · ')}</p>` : ''}<h1 id="cond-scope-name">${condNameHTML(c)}</h1>${c.summary ? `<p class="muted" style="margin:0">${esc(c.summary)}</p>` : ''}</div>
     <div class="actions"><label class="skip" for="add-type">Add entry of type</label><select id="add-type" style="width:auto;margin:0"><option value="">+ Add entry…</option>${S.activeTypes(doc).map(t => `<option value="${esc(t.id)}">${esc(t.singular)}</option>`).join('')}</select><button type="button" class="memo-btn" data-action="open-memo" data-id="${esc(c.id)}" title="Notes to yourself: documents to add, to-dos">Memo${String(c.memo || '').trim() ? '<span class="memo-dot" aria-label=" (has notes)"></span>' : ''}</button>${S.highlightsFor(doc, c.id).length ? '' : `<button type="button" data-action="add-highlight" data-id="${esc(c.id)}" title="Add a clinical significance highlight">+ Highlight</button>`}<button type="button" data-action="edit-condition" data-id="${esc(c.id)}">Edit condition</button><a class="button" href="#/timeline" data-action="timeline-for" data-id="${esc(c.id)}">Timeline</a></div></div>
     <div class="workspace"><div>
       ${S.conditionDescription(c) ? `<section class="cond-desc-block" aria-label="Condition description"><p class="eyebrow">About this condition</p><p class="cond-desc-text">${esc(S.conditionDescription(c))}</p></section>` : ''}
@@ -326,6 +349,16 @@ async function action(name, id, el) {
     case 'add-entry': return openEntryForm(null, { typeId: id, conditionId: route().id });
     case 'goto-condition': closeDialog(); location.hash = `#/c/${id}`; return;
     case 'add-condition': return openConditionForm(null);
+    case 'cond-panel': if (ui.condPanel !== id) { ui.condPanel = id; render(); } return;
+    case 'cond-panel-clear': ui.condPanel = ''; return render();
+    case 'toggle-resolve': {
+      const open = !ui.resolveOpen.has(id);
+      open ? ui.resolveOpen.add(id) : ui.resolveOpen.delete(id);
+      el.setAttribute('aria-expanded', String(open));
+      const editor = document.getElementById(`resolve-${id}`);
+      if (editor) { editor.hidden = !open; if (open) editor.querySelector('input')?.focus(); }
+      return;
+    }
     case 'edit-condition': return openConditionForm(doc.conditions.find(c => c.id === id));
     case 'open-memo': return openMemo(id);
     case 'delete-condition': if (confirm('Delete this empty condition?')) { await save([remove('condition', id)], 'Condition deleted.'); location.hash = '#/'; } return;
@@ -420,7 +453,22 @@ document.addEventListener('click', e => {
     return;
   }
   const card = e.target.closest('[data-open-condition]');
-  if (card && !e.target.closest('a,button') && !getSelection()?.toString()) location.hash = card.dataset.openCondition === 'all' ? '#/' : `#/c/${card.dataset.openCondition}`;
+  if (card && !e.target.closest('a,button,input,label,select,textarea') && !getSelection()?.toString()) location.hash = card.dataset.openCondition === 'all' ? '#/' : `#/c/${card.dataset.openCondition}`;
+});
+document.addEventListener('change', e => {
+  const input = e.target.closest?.('input[data-resolve]');
+  if (!input || !store.doc) return;
+  const id = input.dataset.resolve, c = store.doc.conditions.find(x => x.id === id);
+  if (!c) return;
+  const date = input.value;
+  if (date && !S.DATE_RE.test(date)) { input.value = c.resolvedOn || ''; return; }
+  if ((c.resolvedOn || '') === date && (c.status === 'resolved' || !date)) return;
+  const next = date
+    ? { ...c, status: 'resolved', resolvedOn: date }
+    : { ...c, status: c.status === 'resolved' ? 'active' : c.status, resolvedOn: '' };
+  save([put('condition', next)], date ? `${c.name} resolved ${S.formatDate(date)}.` : `${c.name} is active.`).then(() => {
+    document.querySelector(`input[data-resolve="${CSS.escape(id)}"]`)?.focus();
+  }).catch(handleError);
 });
 function handleError(err) {
   if (err instanceof AuthError) { store.account = null; closeDialog(); renderLogin(); return notice(err.message); }

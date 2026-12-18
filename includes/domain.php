@@ -251,6 +251,14 @@ function clean_gcal_shorthand($value): string {
 
 function clean_condition(array $v, ?array $old, array $doc): array {
     $status = in_array($v['status'] ?? 'active', CONDITION_STATUSES, true) ? $v['status'] ?? 'active' : 'active';
+    // A date says when the condition was finished. Sending one marks it resolved.
+    // Any other status drops the date. An older client that omits the key keeps a stored date
+    // only while the condition stays resolved.
+    $resolvedOn = array_key_exists('resolvedOn', $v)
+        ? valid_date_or_empty($v['resolvedOn'] ?? '', 'Resolved date')
+        : (is_array($old) ? (string) ($old['resolvedOn'] ?? '') : '');
+    if (array_key_exists('resolvedOn', $v) && $resolvedOn !== '') $status = 'resolved';
+    if ($status !== 'resolved') $resolvedOn = '';
     // Missing keys keep the stored choice, so an older client does not wipe a shorthand.
     // A condition that has never chosen precedes with its name until a shorthand is set.
     $precede = array_key_exists('gcalPrecede', $v)
@@ -264,6 +272,7 @@ function clean_condition(array $v, ?array $old, array $doc): array {
         'description' => trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', str_field($v, 'description', 1000))),
         'status' => $status,
         'diagnosedOn' => valid_date_or_empty($v['diagnosedOn'] ?? '', 'Diagnosed date'),
+        'resolvedOn' => $resolvedOn,
         'color' => valid_color($v['color'] ?? ''),
         'summary' => str_field($v, 'summary', 400),
         'notes' => clean_notes($v['notes'] ?? null),

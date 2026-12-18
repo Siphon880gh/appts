@@ -247,6 +247,7 @@ export function openConditionForm(condition) {
     <div class="wide"><label for="c-name">Condition name <span class="req" aria-hidden="true">*</span></label><input id="c-name" name="name" required maxlength="120" value="${esc(condition?.name)}" placeholder="e.g. Left knee osteoarthritis" autofocus></div>
     <div><label for="c-status">Status</label><select id="c-status" name="status">${['active', 'resolved', 'archived'].map(s => `<option value="${s}"${(condition?.status || 'active') === s ? ' selected' : ''}>${s[0].toUpperCase() + s.slice(1)}</option>`).join('')}</select></div>
     <div><label for="c-dx">Diagnosed</label><input id="c-dx" type="date" name="diagnosedOn" value="${esc(condition?.diagnosedOn)}"></div>
+    <div><label for="c-resolved">Resolved on</label><input id="c-resolved" type="date" name="resolvedOn" value="${esc(condition?.resolvedOn)}"></div>
     <div class="wide"><label for="c-summary">One-line summary</label><input id="c-summary" name="summary" maxlength="400" value="${esc(condition?.summary)}" placeholder="What this condition covers"></div>
     <div class="wide"><span class="field-label">Color</span><div class="swatches">${S.TYPE_COLORS.map(c => `<button type="button" style="--swatch:${c}" data-swatch="${c}" aria-label="Color ${c}" aria-pressed="${c === color}"></button>`).join('')}<input type="color" name="color" value="${esc(color)}" aria-label="Custom color"></div></div></div>
     <details class="gcal-cond-settings"><summary>Google Calendar settings</summary><div class="gcal-short-field">${gcalShorthandControl(condition, { id: 'c-gcal', mode: 'form' })}</div></details>
@@ -259,6 +260,9 @@ export function openConditionForm(condition) {
     const zone = bindDocZone(el.querySelector('.doc-zone'), condition?.attachments || [], () => 'other');
     bindFormPaste(form, zone);
     bindGcalShorthand(form);
+    const status = form.elements.status, resolvedOn = form.elements.resolvedOn;
+    resolvedOn.addEventListener('change', () => { if (resolvedOn.value) status.value = 'resolved'; });
+    status.addEventListener('change', () => { if (status.value !== 'resolved') resolvedOn.value = ''; });
     el.querySelectorAll('[data-swatch]').forEach(b => b.onclick = () => { form.elements.color.value = b.dataset.swatch; el.querySelectorAll('[data-swatch]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     form.onsubmit = async e => {
       e.preventDefault();
@@ -269,7 +273,10 @@ export function openConditionForm(condition) {
         if (!name) throw Error('Give the condition a name.');
         const { attachments, newLabels } = zone.value();
         const gcal = gcalShorthandFrom(form.querySelector('.gcal-short-control'));
-        const value = { ...(condition || { id: S.newId('cond'), sortOrder: doc.conditions.length }), name, description, gcalShorthand: gcal.gcalShorthand, gcalPrecede: gcal.gcalPrecede, status: form.elements.status.value, diagnosedOn: form.elements.diagnosedOn.value, summary: form.elements.summary.value.trim(), color: form.elements.color.value, notes: editorValue(notesRoot, { optional: true }), attachments };
+        let statusValue = status.value, resolvedOnValue = resolvedOn.value;
+        if (resolvedOnValue) statusValue = 'resolved';
+        if (statusValue !== 'resolved') resolvedOnValue = '';
+        const value = { ...(condition || { id: S.newId('cond'), sortOrder: doc.conditions.length }), name, description, gcalShorthand: gcal.gcalShorthand, gcalPrecede: gcal.gcalPrecede, status: statusValue, diagnosedOn: form.elements.diagnosedOn.value, resolvedOn: resolvedOnValue, summary: form.elements.summary.value.trim(), color: form.elements.color.value, notes: editorValue(notesRoot, { optional: true }), attachments };
         await save([...newLabels.map(l => put('docLabel', l)), put('condition', value)], condition ? 'Condition updated.' : 'Condition added.');
         closeDialog(el);
         if (!condition) location.hash = `#/c/${value.id}`;

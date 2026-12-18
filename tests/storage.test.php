@@ -335,5 +335,21 @@ throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condit
 throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-gs6', 'name' => 'X', 'gcalShorthand' => 12]]]); }, 'Google Calendar shorthand must be text');
 throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-m', 'name' => 'X', 'memo' => str_repeat('a', 20001)]]]); }, 'memo is capped at 20000 characters');
 
+// A resolved date is when the condition was finished. The date marks it resolved; clearing it marks it active.
+$rs = apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs', 'name' => 'Done', 'status' => 'active', 'resolvedOn' => '2026-03-15']]]);
+$rsc = $rs['conditions'][find_index($rs['conditions'], 'c-rs')];
+ok($rsc['status'] === 'resolved' && $rsc['resolvedOn'] === '2026-03-15', 'a resolved date marks the condition resolved');
+$rs2 = apply_ops($rs, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs', 'name' => 'Done', 'status' => 'resolved']]]);
+ok($rs2['conditions'][find_index($rs2['conditions'], 'c-rs')]['resolvedOn'] === '2026-03-15', 'an update that omits the resolved date keeps it');
+$rs3 = apply_ops($rs, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs', 'name' => 'Done', 'status' => 'active', 'resolvedOn' => '']]]);
+$rsc3 = $rs3['conditions'][find_index($rs3['conditions'], 'c-rs')];
+ok($rsc3['status'] === 'active' && $rsc3['resolvedOn'] === '', 'clearing the resolved date marks the condition active');
+$rs4 = apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs2', 'name' => 'Open', 'status' => 'resolved']]]);
+ok($rs4['conditions'][find_index($rs4['conditions'], 'c-rs2')]['status'] === 'resolved' && $rs4['conditions'][find_index($rs4['conditions'], 'c-rs2')]['resolvedOn'] === '', 'resolved without a date is allowed');
+$rs5 = apply_ops($rs, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs', 'name' => 'Done', 'status' => 'archived']]]);
+$rsc5 = $rs5['conditions'][find_index($rs5['conditions'], 'c-rs')];
+ok($rsc5['status'] === 'archived' && $rsc5['resolvedOn'] === '', 'archiving clears the resolved date');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs3', 'name' => 'X', 'resolvedOn' => '2026-13-40']]]); }, 'resolved date must be valid');
+
 exec('rm -rf ' . escapeshellarg($dir));
 echo "PASS: $checks storage, sanitizer, and domain checks ($linkCount link fields exercised by demo seed).\n";
