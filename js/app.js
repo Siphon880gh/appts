@@ -78,14 +78,15 @@ function conditionCard(c, current = false) {
   const resolved = c.status === 'resolved';
   const when = resolved && c.resolvedOn ? S.formatDate(c.resolvedOn) : '';
   const diagnosed = c.diagnosedOn ? `<small class="muted">since ${esc(S.formatDate(c.diagnosedOn, { month: 'short', year: 'numeric' }))}</small>` : '';
-  // The status badge opens the resolved-date editor; Showing sits right after it, before the dates (like the All card).
+  // The status badge's chevron opens the resolved date as a popover right under it, so the next
+  // step is where the eye already is. Showing sits after the badge, before the dates (like the All card).
   const open = ui.resolveOpen.has(c.id), editorId = `resolve-${c.id}`;
   const badge = `<button type="button" class="badge status-toggle ${esc(resolved ? 'resolved' : c.status)}" data-action="toggle-resolve" data-id="${esc(c.id)}" aria-expanded="${open}" aria-controls="${esc(editorId)}" title="${resolved ? 'Change or clear the resolved date' : 'Mark resolved'}">${esc(resolved ? 'Resolved' : c.status)}</button>`;
-  const status = `${badge}${current ? '<span class="badge current">Showing</span>' : ''}${when ? `<strong class="resolved-when">${esc(when)}</strong>` : ''}${diagnosed}`;
+  const pop = `<label class="card-resolve" id="${esc(editorId)}"${open ? '' : ' hidden'}><span>${resolved ? 'Resolved on' : 'Mark resolved'}</span><input type="date" data-resolve="${esc(c.id)}" value="${esc(c.resolvedOn || '')}" aria-label="${esc(`Resolved date for ${c.name}`)}"></label>`;
+  const status = `<span class="status-pop">${badge}${pop}</span>${current ? '<span class="badge current">Showing</span>' : ''}${when ? `<strong class="resolved-when">${esc(when)}</strong>` : ''}${diagnosed}`;
   return `<article class="condition-card${current ? ' is-current' : ''}${resolved ? ' is-resolved' : ''}" data-open-condition="${esc(c.id)}" style="--cond-color:${esc(c.color)}"><div class="card-status">${status}</div><h2><a href="#/c/${esc(c.id)}"${current ? ' aria-current="page"' : ''}${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${condNameHTML(c)}</a>${ic.html}</h2>${c.summary ? `<p class="summary">${esc(c.summary)}</p>` : ''}
     <ul class="type-counts" aria-label="Records">${stats.counts.map(x => `<li>${typeBadge(x.type, 'sm')}<span>${x.count} ${esc(x.count === 1 ? x.type.singular : x.type.name)}</span></li>`).join('') || '<li class="muted">No entries yet</li>'}</ul>
-    <div class="card-next"><strong>Next up</strong>${cardNext(stats.next)}</div>
-    <label class="card-resolve" id="${esc(editorId)}"${open ? '' : ' hidden'}><span>${resolved ? 'Resolved on' : 'Mark resolved'}</span><input type="date" data-resolve="${esc(c.id)}" value="${esc(c.resolvedOn || '')}" aria-label="${esc(`Resolved date for ${c.name}`)}"></label></article>`;
+    <div class="card-next"><strong>Next up</strong>${cardNext(stats.next)}</div></article>`;
 }
 function allConditionCard(current) {
   const doc = store.doc, next = S.upcoming(doc, { limit: 1, onePerEntry: true })[0];
@@ -356,10 +357,8 @@ async function action(name, id, el) {
     case 'cond-panel-clear': ui.condPanel = ''; return render();
     case 'toggle-resolve': {
       const open = !ui.resolveOpen.has(id);
-      open ? ui.resolveOpen.add(id) : ui.resolveOpen.delete(id);
-      el.setAttribute('aria-expanded', String(open));
-      const editor = document.getElementById(`resolve-${id}`);
-      if (editor) { editor.hidden = !open; if (open) editor.querySelector('input')?.focus(); }
+      closeResolvePops();
+      if (open) setResolvePop(id, true, { focus: true });
       return;
     }
     case 'edit-condition': return openConditionForm(doc.conditions.find(c => c.id === id));
@@ -448,7 +447,24 @@ document.addEventListener('submit', e => {
     .catch(err => { form.querySelector('button').disabled = false; handleError(err); });
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.mention[data-action]')) { e.preventDefault(); e.target.click(); } });
+// Mark resolved popovers: one open at a time; a click elsewhere or Escape closes it.
+function setResolvePop(id, open, { focus = false } = {}) {
+  open ? ui.resolveOpen.add(id) : ui.resolveOpen.delete(id);
+  const pop = document.getElementById(`resolve-${id}`);
+  if (!pop) return;
+  pop.hidden = !open;
+  pop.parentElement.querySelector('.status-toggle')?.setAttribute('aria-expanded', String(open));
+  if (open && focus) pop.querySelector('input')?.focus();
+}
+function closeResolvePops(except) { [...ui.resolveOpen].forEach(id => { if (id !== except) setResolvePop(id, false); }); }
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !ui.resolveOpen.size) return;
+  const pop = e.target.closest?.('.status-pop');
+  closeResolvePops();
+  pop?.querySelector('.status-toggle')?.focus();
+});
 document.addEventListener('click', e => {
+  if (ui.resolveOpen.size && !e.target.closest('.status-pop')) closeResolvePops();
   const t = e.target.closest('[data-action]');
   if (t) {
     if (t.tagName === 'A' && t.dataset.action !== 'timeline-for') e.preventDefault();
