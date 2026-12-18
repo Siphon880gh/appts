@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs every automated gate: PHP lint (current PHP and PHP 7.4), storage, intake CLI, PDF thumbnails, domain/schema, offline merge, API (real php -S), browser, Offline mode, Disruptions + @mentions, and date ranges / date status (Playwright).
+# Runs every automated gate: PHP lint (current PHP and PHP 7.4), storage, intake CLI, PDF thumbnails, domain/schema, offline merge, queued tasks, API (real php -S), browser, Offline mode, Disruptions + @mentions, and date ranges / date status (Playwright).
 # Usage: sh tests/run-all.sh [--screens|--no-screens]
 #   APPTS_PHP=/path/to/php      run the whole suite (php -r, php -S) with that binary
 #   APPTS_PHP74=/path/to/php7.4 PHP 7.4 binary for the compatibility gate (default: MAMP's)
@@ -35,6 +35,7 @@ step "Google Calendar" 1 "$PHP" tests/google_calendar.test.php
 step "PDF thumbnails" 1 "$PHP" tests/thumbs.test.php
 step schema 3 node tests/schema.test.mjs
 step merge 1 node tests/merge.test.mjs
+step "queued tasks" 1 node tests/queue.test.mjs
 step "disruptions + mentions (unit)" 1 node tests/disruptions-mentions.test.mjs
 step api 1 python3 tests/api.test.py
 # Screenshot runs use installed Google Chrome (temporary profile) so the PDF viewer renders; headless-shell has none.

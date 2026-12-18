@@ -398,5 +398,22 @@ $rsc5 = $rs5['conditions'][find_index($rs5['conditions'], 'c-rs')];
 ok($rsc5['status'] === 'archived' && $rsc5['resolvedOn'] === '', 'archiving clears the resolved date');
 throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'condition', 'value' => ['id' => 'c-rs3', 'name' => 'X', 'resolvedOn' => '2026-13-40']]]); }, 'resolved date must be valid');
 
+// Queued tasks and their sections (the Queued page).
+ok(new_doc()['queued'] === [] && normalize_doc(['version' => 3])['queueSections'] === [], 'documents start with an empty queue');
+$qx = apply_ops($fx, [
+    ['op' => 'put', 'kind' => 'queueSection', 'value' => ['id' => 'qs-1', 'name' => ' Insurance ', 'sortOrder' => 0]],
+    ['op' => 'put', 'kind' => 'queued', 'value' => ['id' => 'q-1', 'title' => " Call the plan\u{0007} ", 'sectionId' => 'qs-1', 'conditionId' => 'c1', 'cycle' => 'repeat', 'days' => '14', 'countFrom' => '2026-12-01', 'done' => ['2026-12-10T17:00:00.000Z', 'nope', '2026-12-02T09:00:00Z', '2026-12-10T17:00:00.000Z']]],
+]);
+$q1 = $qx['queued'][0];
+ok($qx['queueSections'][0]['name'] === 'Insurance' && $q1['title'] === 'Call the plan' && $q1['days'] === 14 && $q1['sectionId'] === 'qs-1' && $q1['conditionId'] === 'c1', 'queued: text cleaned, days a whole number, section and condition kept');
+ok($q1['done'] === ['2026-12-02T09:00:00Z', '2026-12-10T17:00:00.000Z'], 'queued: done times validated, de-duplicated, oldest first');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'queued', 'value' => ['id' => 'q-2', 'title' => 'X', 'cycle' => 'repeat', 'days' => 0]]]); }, 'queued: a repeating cycle needs days');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'queued', 'value' => ['id' => 'q-2', 'title' => ' ', 'cycle' => 'none']]]); }, 'queued: a task needs a title');
+$q3 = apply_ops($fx, [['op' => 'put', 'kind' => 'queued', 'value' => ['id' => 'q-3', 'title' => 'X', 'cycle' => 'weird', 'sectionId' => 'gone', 'conditionId' => 'gone']]])['queued'][0];
+ok($q3['cycle'] === 'none' && $q3['sectionId'] === '' && $q3['conditionId'] === '' && $q3['archived'] === false, 'queued: unknown cycle, section, or condition fall back to none / Default');
+$qd = apply_ops($qx, [['op' => 'delete', 'kind' => 'queueSection', 'id' => 'qs-1']]);
+ok($qd['queueSections'] === [] && $qd['queued'][0]['sectionId'] === '', 'deleting a queue section moves its tasks to Default');
+ok(apply_ops($qx, [['op' => 'delete', 'kind' => 'queued', 'id' => 'q-1']])['queued'] === [], 'a queued task can be deleted');
+
 exec('rm -rf ' . escapeshellarg($dir));
 echo "PASS: $checks storage, sanitizer, and domain checks ($linkCount link fields exercised by demo seed).\n";

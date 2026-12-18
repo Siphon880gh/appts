@@ -5,7 +5,8 @@ require_once __DIR__ . '/storage.php';
 
 /*
  * The per-account document:
- *   { version, revision, updatedAt, conditions[], types[], entries[], tags[] }
+ *   { version, revision, updatedAt, conditions[], types[], entries[], tags[], docLabels[], filters[],
+ *     highlights[], queued[], queueSections[] }
  * Entry types are data, not code: the seven built-ins are only seeds copied into each
  * account. Changing a type never deletes entry values: fields that disappear from a type
  * are moved to its retiredFields list, and values stay in every entry.
@@ -40,12 +41,12 @@ function seed_doc_labels(): array {
 }
 
 function new_doc(): array {
-    return ['version' => DOC_VERSION, 'revision' => 0, 'updatedAt' => gmdate('c'), 'conditions' => [], 'types' => seed_types(), 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => []];
+    return ['version' => DOC_VERSION, 'revision' => 0, 'updatedAt' => gmdate('c'), 'conditions' => [], 'types' => seed_types(), 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => []];
 }
 
 /** Fill in collections added after a document was first written. */
 function normalize_doc(array $doc): array {
-    $doc += ['conditions' => [], 'types' => [], 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => []];
+    $doc += ['conditions' => [], 'types' => [], 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => []];
     return migrate_doc($doc);
 }
 
@@ -389,6 +390,48 @@ function clean_filter(array $v): array {
     return ['id' => $id, 'include' => $include, 'exclude' => $exclude, 'updatedAt' => gmdate('c')];
 }
 
+/** Queued tasks (the Queued page): things to get done, each with an optional cycle in days.
+ *  cycle: 'repeat' (due `days` after the last time it was done, or after countFrom), 'once' (due
+ *  `days` after countFrom, then complete once done), or 'none' (no due date; only "last done").
+ *  countFrom is the day the current cycle counts from. done[] holds ISO timestamps of each time it
+ *  was marked done (newest 100 kept). A section or condition that no longer exists falls back to
+ *  none, so an offline edit never fails to sync. Archived tasks keep their section. */
+const QUEUE_CYCLES = ['none', 'once', 'repeat'];
+const QUEUE_DONE_PATTERN = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:?\d{2})$/D';
+function clean_queued(array $v, ?array $old, array $doc): array {
+    $cycle = in_array($v['cycle'] ?? 'none', QUEUE_CYCLES, true) ? $v['cycle'] ?? 'none' : 'none';
+    $days = $v['days'] ?? null;
+    if (is_string($days) && ctype_digit($days)) $days = (int) $days;
+    if ($cycle !== 'none' && (!is_int($days) || $days < 1 || $days > 3650)) fail('Days must be a whole number from 1 to 3650.');
+    $section = $v['sectionId'] ?? '';
+    if (!is_string($section) || $section === '' || find_index($doc['queueSections'], $section) === null) $section = '';
+    $cond = $v['conditionId'] ?? '';
+    if (!is_string($cond) || $cond === '' || find_index($doc['conditions'], $cond) === null) $cond = '';
+    $done = [];
+    foreach (is_array($v['done'] ?? null) ? $v['done'] : [] as $at) if (is_string($at) && preg_match(QUEUE_DONE_PATTERN, $at) && strtotime($at) !== false) $done[$at] = strtotime($at);
+    asort($done);
+    return [
+        'id' => valid_id($v['id'] ?? null),
+        'title' => plain_field($v, 'title', 160, true, 'Task'),
+        'note' => plain_field($v, 'note', 2000),
+        'sectionId' => $section,
+        'conditionId' => $cond,
+        'cycle' => $cycle,
+        'days' => $cycle === 'none' ? (is_int($days) && $days >= 1 && $days <= 3650 ? $days : 0) : $days,
+        'countFrom' => valid_date_or_empty($v['countFrom'] ?? '', 'Count from'),
+        'done' => array_slice(array_keys($done), -100),
+        'archived' => !empty($v['archived']),
+        'sortOrder' => is_int($v['sortOrder'] ?? null) ? $v['sortOrder'] : (int) ($old['sortOrder'] ?? 0),
+        'createdAt' => $old['createdAt'] ?? gmdate('c'),
+        'updatedAt' => gmdate('c'),
+    ];
+}
+function clean_queue_section(array $v, ?array $old): array {
+    return ['id' => valid_id($v['id'] ?? null), 'name' => plain_field($v, 'name', 60, true, 'Section name'),
+        'sortOrder' => is_int($v['sortOrder'] ?? null) ? $v['sortOrder'] : (int) ($old['sortOrder'] ?? 0),
+        'createdAt' => $old['createdAt'] ?? gmdate('c'), 'updatedAt' => gmdate('c')];
+}
+
 function find_index(array $list, string $id): ?int {
     foreach ($list as $i => $item) if (($item['id'] ?? null) === $id) return $i;
     return null;
@@ -541,7 +584,7 @@ function clean_entry(array $v, ?array $old, array $doc): array {
 function apply_ops(array $doc, $ops): array {
     if (!is_array($ops) || !$ops || count($ops) > 200) fail('Send between 1 and 200 changes.');
     $doc = normalize_doc($doc);
-    $collections = ['condition' => 'conditions', 'type' => 'types', 'entry' => 'entries', 'tag' => 'tags', 'docLabel' => 'docLabels', 'filter' => 'filters', 'highlight' => 'highlights'];
+    $collections = ['condition' => 'conditions', 'type' => 'types', 'entry' => 'entries', 'tag' => 'tags', 'docLabel' => 'docLabels', 'filter' => 'filters', 'highlight' => 'highlights', 'queued' => 'queued', 'queueSection' => 'queueSections'];
     foreach ($ops as $op) {
         if (!is_array($op)) fail('Invalid change.');
         $kind = $op['kind'] ?? '';
@@ -559,6 +602,8 @@ function apply_ops(array $doc, $ops): array {
                 case 'tag': $clean = clean_tag($value); break;
                 case 'filter': $clean = clean_filter($value); break;
                 case 'highlight': $clean = clean_highlight($value, $old, $doc); break;
+                case 'queued': $clean = clean_queued($value, $old, $doc); break;
+                case 'queueSection': $clean = clean_queue_section($value, $old); break;
                 default: $clean = clean_entry($value, $old, $doc);
             }
             if ($index === null) $doc[$col][] = $clean; else $doc[$col][$index] = $clean;
@@ -574,6 +619,13 @@ function apply_ops(array $doc, $ops): array {
                 // Its Clinical Significance highlights go with it.
                 $doc['highlights'] = array_values(array_filter($doc['highlights'], function ($h) use ($id) { return ($h['conditionId'] ?? '') !== $id; }));
             }
+            if ($kind === 'queueSection') {
+                // Its tasks move to Default (never deleted).
+                foreach ($doc['queued'] as &$q) if (($q['sectionId'] ?? '') === $id) $q['sectionId'] = '';
+                unset($q);
+            }
+            if ($kind === 'condition') foreach ($doc['queued'] as &$q) { if (($q['conditionId'] ?? '') === $id) $q['conditionId'] = ''; }
+            unset($q);
             if ($kind === 'tag') {
                 foreach ($doc['entries'] as &$e) $e['tagIds'] = array_values(array_filter($e['tagIds'] ?? [], fn($t) => $t !== $id));
                 unset($e);

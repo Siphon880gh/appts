@@ -114,6 +114,23 @@ function demo_doc(?string $today = null): array {
         ['id' => 'hl-demo-auth', 'conditionId' => 'cond-skin', 'title' => 'Radiation authorization (sample)', 'summary' => 'PA-DEMO-5512 covers 20 sessions but ends before the course does.', 'detail' => "The authorization is valid until " . $d(9) . "; the treatment course is planned to end " . $d(14) . ".", 'quote' => 'Service: superficial radiation therapy, 20 sessions', 'date' => $d(-30), 'sourceEntryId' => 'letter-rad-auth', 'links' => [['text' => 'PA-DEMO-5512', 'entryId' => 'letter-rad-auth']], 'sourceFileId' => (string) $rad, 'certainty' => 'documented', 'caveat' => '', 'origin' => 'ai', 'sortOrder' => 1, 'createdAt' => $d(-1) . 'T17:00:00+00:00', 'updatedAt' => $d(-1) . 'T17:00:00+00:00'],
         ['id' => 'hl-demo-wound', 'conditionId' => 'cond-skin', 'title' => 'Wound change (sample)', 'summary' => 'Redder wound edge with clear drainage overnight.', 'detail' => '', 'quote' => '', 'date' => $d(-2), 'sourceEntryId' => 'event-wound-worse', 'links' => [['text' => 'clear drainage', 'entryId' => 'event-wound-worse']], 'sourceFileId' => (string) $wound, 'certainty' => 'uncertain', 'caveat' => 'Reported at home; not yet examined by the clinic.', 'origin' => 'ai', 'sortOrder' => 2, 'createdAt' => $d(-1) . 'T17:00:00+00:00', 'updatedAt' => $d(-1) . 'T17:00:00+00:00'],
     ];
+    // Queued tasks (synthetic): one late, one due today, one soon, a one-time task, and one with no cycle.
+    $at = fn(int $days) => $base->modify(($days >= 0 ? '+' : '') . $days . ' days')->setTime(10, 0)->format('Y-m-d\TH:i:s') . 'Z';
+    $doc['queueSections'] = [
+        ['id' => 'qs-demo-insurance', 'name' => 'Insurance calls', 'sortOrder' => 0, 'createdAt' => gmdate('c'), 'updatedAt' => gmdate('c')],
+        ['id' => 'qs-demo-supplies', 'name' => 'Supplies & refills', 'sortOrder' => 1, 'createdAt' => gmdate('c'), 'updatedAt' => gmdate('c')],
+    ];
+    $q = function (string $id, string $title, string $section, string $cond, string $cycle, int $days, string $from, array $done, string $note = '') {
+        return ['id' => $id, 'title' => $title, 'note' => $note, 'sectionId' => $section, 'conditionId' => $cond, 'cycle' => $cycle, 'days' => $days, 'countFrom' => $from, 'done' => $done, 'archived' => false, 'sortOrder' => 0, 'createdAt' => gmdate('c'), 'updatedAt' => gmdate('c')];
+    };
+    $doc['queued'] = [
+        $q('q-demo-pa-status', 'Check the radiation authorization extension (sample)', 'qs-demo-insurance', 'cond-skin', 'repeat', 7, $d(-30), [$at(-24), $at(-11)], 'Ask for the reference number of the extension request.'),
+        $q('q-demo-eob', 'Review new explanation of benefits (sample)', 'qs-demo-insurance', '', 'repeat', 30, $d(-60), [$at(-30)]),
+        $q('q-demo-appeal-form', 'Mail the MRI appeal form (sample)', 'qs-demo-insurance', 'cond-knee', 'once', 10, $d(-4), []),
+        $q('q-demo-strips', 'Reorder CGM sensors (sample)', 'qs-demo-supplies', 'cond-diabetes', 'repeat', 14, $d(-40), [$at(-26), $at(-12)]),
+        $q('q-demo-gauze', 'Restock wound dressings (sample)', 'qs-demo-supplies', 'cond-skin', 'repeat', 10, $d(-20), [$at(-9)]),
+        $q('q-demo-portal', 'Read new portal messages (sample)', '', '', 'none', 0, '', [$at(-3)]),
+    ];
     return $doc;
 }
 

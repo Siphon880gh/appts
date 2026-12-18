@@ -1,7 +1,7 @@
 // Offline-mode helpers with no browser dependencies (tested in Node): applying queued ops to the
 // local copy, and the three-way merge used when queued changes are synced. Rule: never lose data.
 // When both sides changed the same field, the server value stays and our value is kept in the notes.
-export const COLLECTIONS = { condition: 'conditions', type: 'types', entry: 'entries', tag: 'tags', docLabel: 'docLabels', filter: 'filters', highlight: 'highlights' };
+export const COLLECTIONS = { condition: 'conditions', type: 'types', entry: 'entries', tag: 'tags', docLabel: 'docLabels', filter: 'filters', highlight: 'highlights', queued: 'queued', queueSection: 'queueSections' };
 const SKIP = new Set(['updatedAt', 'createdAt']);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 function canon(v) {
@@ -39,6 +39,9 @@ export function applyLocal(doc, ops) {
       if (i < 0) throw Error('That record no longer exists.');
       next[col].splice(i, 1);
       if (op.kind === 'condition') next.highlights = (next.highlights || []).filter(h => h.conditionId !== op.id);
+      // Like the server: a deleted section's tasks move to Default; a deleted condition unlinks its tasks.
+      if (op.kind === 'queueSection') (next.queued || []).forEach(q => { if (q.sectionId === op.id) q.sectionId = ''; });
+      if (op.kind === 'condition') (next.queued || []).forEach(q => { if (q.conditionId === op.id) q.conditionId = ''; });
       if (op.kind === 'tag') { next.entries.forEach(e => { e.tagIds = (e.tagIds || []).filter(t => t !== op.id); }); (next.filters || []).forEach(f => { if (f.tagIds) f.tagIds = f.tagIds.filter(t => t !== op.id); }); }
     } else throw Error('Unknown change.');
   }
@@ -82,7 +85,7 @@ export function mergeRecord(kind, base, ours, theirs, path = '') {
     if (same(t, b)) { if (o !== undefined) out[k] = clone(o); continue; }
     // Both sides changed this key.
     if (k === 'values' && o && t && typeof o === 'object' && typeof t === 'object') { const m = mergeRecord(kind, b || {}, o, t, 'values.'); out[k] = m.value; conflicts.push(...m.conflicts); }
-    else if (k === 'tagIds' || k === 'options' || k === 'imageIds' || k === 'include' || k === 'exclude' || k === 'typeIds') out[k] = setMerge(x => (x && typeof x === 'object' ? JSON.stringify(x) : x), b, o, t);
+    else if (k === 'tagIds' || k === 'options' || k === 'imageIds' || k === 'include' || k === 'exclude' || k === 'typeIds' || k === 'done') out[k] = setMerge(x => (x && typeof x === 'object' ? JSON.stringify(x) : x), b, o, t);
     else if (k === 'attachments') out[k] = setMerge(x => x && x.id, b, o, t);
     else if (k === 'fields' || k === 'retiredFields') out[k] = unionBy(x => x.id, t, o).map(f => { const ff = (t || []).find(x => x.id === f.id), of = (o || []).find(x => x.id === f.id), bf = (b || []).find(x => x.id === f.id); if (!ff || !of) return clone(f); const m = mergeRecord('field', bf, of, ff, `${k}.${f.id}.`); conflicts.push(...m.conflicts); return m.value; });
     else if (k === 'notes' && o && t) out[k] = { html: `${t.html || ''}<p><strong>Also written offline on this device:</strong></p>${o.html || ''}`, imageIds: unionBy(x => x, t.imageIds, o.imageIds) };
@@ -101,7 +104,7 @@ export function mergeRecord(kind, base, ours, theirs, path = '') {
  * {ops: [{op, key}], report: [{key, kind, id, note}]} with ops in an order the server accepts.
  */
 export function planSync(pending, server) {
-  const puts = { tag: [], docLabel: [], type: [], condition: [], entry: [], filter: [], highlight: [] }, deletes = { highlight: [], entry: [], condition: [], tag: [], filter: [] }, report = [];
+  const puts = { tag: [], docLabel: [], type: [], condition: [], entry: [], filter: [], highlight: [], queueSection: [], queued: [] }, deletes = { highlight: [], entry: [], condition: [], tag: [], filter: [], queued: [], queueSection: [] }, report = [];
   for (const p of pending) {
     const theirs = find(server[COLLECTIONS[p.kind]], p.id), key = p.key;
     if (p.ours === null) {
@@ -120,7 +123,7 @@ export function planSync(pending, server) {
     puts[p.kind].push({ op: { op: 'put', kind: p.kind, value: { ...value, notes: value.notes ? { html: value.notes.html || '' } : value.notes } }, key });
     if (value.notes === undefined) delete puts[p.kind][puts[p.kind].length - 1].op.value.notes;
   }
-  const ops = [...puts.tag, ...puts.docLabel, ...puts.type, ...puts.condition, ...puts.entry, ...puts.filter, ...puts.highlight, ...deletes.highlight, ...deletes.entry, ...deletes.condition, ...deletes.tag, ...deletes.filter];
+  const ops = [...puts.tag, ...puts.docLabel, ...puts.type, ...puts.condition, ...puts.entry, ...puts.filter, ...puts.highlight, ...puts.queueSection, ...puts.queued, ...deletes.highlight, ...deletes.queued, ...deletes.entry, ...deletes.condition, ...deletes.tag, ...deletes.filter, ...deletes.queueSection];
   return { ops, report };
 }
 
