@@ -73,6 +73,13 @@ function syncOffline() {
   item.setAttribute('aria-label', `Offline mode: ${on ? 'on' : 'off'}${count ? `, ${count} changes waiting to sync` : ''}`);
 }
 
+/** The brand, the links, and "…" sit on one row (used once Offline is folded into "…"). */
+function oneRow(h) {
+  const brand = h.querySelector('.brand'), last = h.querySelector('#more-btn') || [...h.querySelectorAll('#nav a')].pop();
+  if (!brand || !last) return true;
+  const mid = el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+  return Math.abs(mid(brand) - mid(last)) <= 6 && h.scrollWidth <= h.clientWidth + 1;
+}
 /** Inline fits when the Offline group, every main link, and "…" sit on one row. */
 function fits(h) {
   const slot = h.querySelector('#offline-slot'), links = h.querySelectorAll('#nav a'), more = h.querySelector('#more-btn');
@@ -81,12 +88,16 @@ function fits(h) {
   const rows = [mid(slot), mid(links[0]), mid(links[links.length - 1]), mid(more)];
   return Math.max(...rows) - Math.min(...rows) <= 6 && h.scrollWidth <= h.clientWidth + 1;
 }
+// When the row is tight, the decorative tagline ("Your visits, by condition") goes first, then the
+// Offline group folds into "…". The tagline comes back whenever there is room for it.
 export function fitHeader() {
   const h = header(); if (!h) return;
   const was = h.classList.contains('offline-collapsed');
-  h.classList.remove('offline-collapsed');                 // measure the inline layout (same frame, so no flicker)
+  h.classList.remove('offline-collapsed', 'tagline-hidden'); // measure the inline layout (same frame, so no flicker)
+  if (!narrow.matches && !fits(h)) h.classList.add('tagline-hidden');
   const collapse = narrow.matches || !fits(h);
   h.classList.toggle('offline-collapsed', collapse);
+  if (collapse && !narrow.matches) { h.classList.remove('tagline-hidden'); if (!oneRow(h)) h.classList.add('tagline-hidden'); }
   if (collapse !== was) { document.querySelector('#offline-slot')?.toggleAttribute('inert', collapse); syncOffline(); }
 }
 

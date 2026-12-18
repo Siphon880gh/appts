@@ -1,5 +1,5 @@
 // Appts: condition-organized medical-visit tracker. Hash views (#/, #/c/<id>, #/timeline,
-// #/upcoming, #/documents, #/types) keep the current view across reloads; the server has no router.
+// #/upcoming, #/queued, #/documents, #/types) keep the current view across reloads; the server has no router.
 import { api, AuthError } from './api.js';
 import * as S from './schema.js';
 import * as D from './documents.js';
@@ -17,6 +17,7 @@ import * as offline from './offline.js';
 import { moreMenuHTML, fitHeader } from './moreMenu.js';
 import { queueing, withPending } from './outbox.js';
 import { googleCalendarHTML, bindGoogleCalendar } from './googleCalendar.js';
+import { renderQueued, queueAction, lateCount } from './queuePage.js';
 
 const app = document.querySelector('#app');
 const ui = {
@@ -39,7 +40,11 @@ function renderChrome() {
   const nav = document.querySelector('#nav'), actions = document.querySelector('#account-actions'), slot = document.querySelector('#offline-slot');
   if (!store.account) { nav.innerHTML = ''; actions.innerHTML = ''; slot.innerHTML = ''; return; }
   const { view } = route(), current = v => (view === v || (v === '' && view === 'c')) ? ' aria-current="page"' : '';
-  nav.innerHTML = [['', 'Conditions'], ['upcoming', 'Upcoming'], ['timeline', 'Timeline'], ['documents', 'Documents'], ['types', 'Entry types']].map(([v, l]) => `<a href="#/${v}"${current(v)}>${l}</a>`).join('');
+  // Queued carries a red count of late tasks, so a late task shows from every page.
+  const late = lateCount(), lateBadge = late ? `<span class="nav-late" aria-hidden="true">${late}</span>` : '';
+  // Queued stands out from the other links: a sky-blue outlined pill with a checklist icon.
+  const qIcon = '<svg class="nav-q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l1.6 1.6L8.5 5"/><path d="M4 13.5l1.6 1.6L8.5 12"/><path d="M12 7h8M12 14h8M4.5 19.5h.01M12 19.5h8"/></svg>';
+  nav.innerHTML = [['', 'Conditions'], ['upcoming', 'Upcoming'], ['timeline', 'Timeline'], ['queued', 'Queued', lateBadge, qIcon], ['documents', 'Documents'], ['types', 'Entry types']].map(([v, l, extra = '', icon = '']) => `<a href="#/${v}"${current(v)}${icon ? ' class="nav-queued"' : ''}${extra ? ` title="${late} late" aria-label="${l}, ${late} late"` : ''}>${icon}${l}${extra}</a>`).join('');
   // Offline mode at the far left of the navbar with a thin rule (t21u); account and demo options behind "…" (t19u).
   // When the row has no room, the Offline group moves into the "…" menu (fitHeader).
   slot.innerHTML = `${offline.chromeHTML()}<span class="nav-sep" aria-hidden="true"></span>`;
@@ -313,6 +318,7 @@ function render() {
   else if (view === 'upcoming') renderUpcoming();
   else if (view === 'documents') renderDocuments();
   else if (view === 'types') app.innerHTML = renderTypes();
+  else if (view === 'queued') app.innerHTML = renderQueued();
   else renderOverview();
   syncQuickPreviewFloat();
 }
@@ -416,6 +422,8 @@ async function action(name, id, el) {
       if (queueing()) return notice('Turn Offline mode off and sync your changes before restoring the demo records.');
       if (!confirm('Restore the synthetic demo records? Changes made in the demo account are replaced.')) return;
       store.doc = (await api('reset-demo', { body: {} })).doc; render(); return notice('Demo records restored.');
+    case 'q-add': case 'q-edit': case 'q-sections': case 'q-collapse': case 'q-menu': case 'q-jump': case 'q-done': case 'q-undo': case 'q-archive': case 'q-restore': case 'q-delete':
+      return queueAction(name, id, el);
     case 'logout': {
       if (!(await offline.beforeLogout())) return;
       const username = store.account.username;

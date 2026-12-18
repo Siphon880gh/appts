@@ -9,7 +9,7 @@ By Weng (Weng Fei Fung)
 
 **Appointments and insurance getting out of hand?** Some conditions mean many visits, scans, and insurance back-and-forth, for you or someone you care for. Appts keeps the appointments, insurance, and progress for each condition in one place.
 
-Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. A timeline and an upcoming view show everything that's dated, and a Documents area collects every uploaded PDF and image.
+Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. A timeline and an upcoming view show everything that's dated, **Queued** keeps the calls, refills, and forms you need to keep doing (and turns them red when they're late), and a Documents area collects every uploaded PDF and image.
 
 The design keeps the accountability app's training-log look (navy ink, warm paper, condensed headings) with a sky-blue accent. It aims for patient-portal clarity: what's next, who you're seeing, and whether referrals and appeals are on track. The design rules are in [.impeccable.md](.impeccable.md).
 
@@ -163,6 +163,32 @@ Every tile on the Timeline, Upcoming, Next up, and condition pages has a small s
 
 With no status, both icons stay visible on every tile as dark dashed outlines. A set status always shows its label next to the icon, so hovering a tile never changes its size or moves anything. The small **(i)** beside each icon explains every status. Each tile reads top to bottom: the title (with its attachment and highlight icons), then the two status icons as one small group followed by the type and condition, then the details in a muted line (two lines at most; the full text is in the entry), then tags, then tips. The (i) buttons stay faint until you hover or focus the tile, and they're always there for touch and the keyboard. The entry's detail shows the status too, and printing shows the labels. The status saves and syncs per entry, Offline mode included.
 
+## Queued
+
+**Queued** (in the navbar, right after Timeline, set apart as a sky-blue outlined link with a checklist icon) is a list of tasks that need to be done: calls to the plan, refills, forms to mail, portal messages to read. It works like Daily Homepage's Status Checkers.
+
+![Queued with a late task, sections, and the late banner](docs/screenshots/queued.png)
+
+**Cycle.** Each task has one of three cycles:
+
+| Cycle | Due | After **Done** |
+| --- | --- | --- |
+| **Repeat** every N days | N days after the cycle starts | The next cycle starts from the day you marked it done. |
+| **Once**, in N days | N days after **Count from** | It's complete ("✓ Done") and is never late again. |
+| **No cycle** | Never | Only **Last done** changes. |
+
+**Count from** is the day the current cycle counts from. It defaults to today for a new task, and switching the kind of cycle resets it to today (unless you picked a day yourself). For a repeating task, the cycle starts from whichever is later: Count from or the last time it was done. The form shows the resulting due date ("Due Jan 1, 2027 · In 14 days", or "2 days late") as you type.
+
+**Late.** A task is late the day after its due date. Late shows four ways: the row turns red with a red rule on its left, its **Next** pill reads "3 days late" with an alert icon (the Done button turns red too), a banner at the top lists every late task (click a name to jump to it), and the **Queued** link in the navbar carries a red count, so you see it from every page. A task due today gets an amber rule and a "Due today" pill; due within 2 days is "Due tomorrow" / "In 2 days" in sky blue. Archived tasks are never late.
+
+**Last done.** Each row shows when it was last done ("3 days ago", "Today", "Never"; hover for the date) and when it's next due. Press **Done** to mark it done now. The **⋯** menu has **Edit…**, **Undo last done**, **Archive** (or **Restore**), and **Delete…**. The edit form also lists the **Done history**: remove any mark, or add a done date in the past.
+
+**Sections.** Tasks are grouped into sections. **Default** comes first and is hidden when it's empty and you have other sections. Pick a section in the task form, or choose **+ New section…** there. **Sections** (top right) renames sections, reorders them with ↑ ↓, adds new ones, and deletes them (their tasks move to Default). Click a section heading to collapse it; this is remembered on this device. Within a section, the most late task comes first, then due today, then soonest due, then tasks with no cycle (longest since done first), then completed one-time tasks.
+
+**Archived.** Archived tasks leave their section and appear under **Archived** at the bottom (collapsed until you open it), keeping their section, cycle, and history. **Restore** puts a task back.
+
+A task can optionally name a **condition**; the row then links to it. Deleting a condition only unlinks its tasks. Tasks save and sync like every other record, Offline mode included: done marks made offline and on the server are both kept.
+
 ## Timeline and Upcoming
 
 The timeline groups events by month and marks today. Filter by condition, past or upcoming, text, **entry type** (chips show only the types that appear in the timeline), and **one or more tags**. Type chips combine with OR; tag chips with AND.
@@ -263,7 +289,7 @@ All data is stored on the server, per account, under `storage/` (or `APPTS_STORA
 
 | Path | Contents |
 | --- | --- |
-| `storage/data/<account>.json.php` | Conditions, types, entries, tags, labels, sanitized notes |
+| `storage/data/<account>.json.php` | Conditions, types, entries, tags, labels, sanitized notes, queued tasks and their sections |
 | `storage/backups/<account>/` | The last 20 versions, written before each save |
 | `storage/uploads/<account>/` | Uploaded images and PDFs (`<sha256>.<ext>.php`) |
 | `storage/locks/` | Per-account `flock` files |
@@ -304,6 +330,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/browser.test.py` | Playwright: sign-in, custom types and fields, paste and drag-drop uploads, tags, rich notes, XSS stripping, Documents filters, home health countdown and warnings, 390px layout |
 | `tests/offline.test.py` | Playwright + `php -S`: Offline mode on with the server up, then the server stopped (every view, a PDF, an image, miss page), queued edits and a pasted image, restart, sync merged with a server edit, version update, full-disk stop, sign-out cleanup; demo plus a temp account, never `wf` |
 | `tests/merge.test.mjs` | Offline sync merge rules: local apply, overlay, three-way merge, delete/restore cases, op order, id remap |
+| `tests/queue.test.mjs` | Queued tasks: repeat / once / no cycle, Count from, late, due today, sorting, sections and Default fallback, archived; their offline apply, merge of done marks, and sync order |
 | `tests/disruptions-mentions.test.mjs` | Disruptions rule (denials in, approvals out, custom types, free text), Edit Disruption toggles, filter sync merge; @ libraries, search, and trigger |
 | `tests/thumbs.test.php` | PDF thumbnails: generator detection, each available generator, upload-time and lazy generation, no-generator path, backfill tool. Runs on PHP 8 and 7.4. |
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
@@ -321,7 +348,7 @@ The browser test needs Python Playwright with Chromium. `--screens` uses install
 - `includes/storage.php`, `includes/uploads.php`, `includes/sanitize.php`: guarded storage, upload validation, and the HTML allowlist.
 - `includes/domain.php`, `includes/seed-types.json`, `includes/demo-seed.php`: types, validation, operations, and synthetic demo data.
 - `includes/auth.php`, `includes/accounts.php`, `tools/set-password.php`: accounts.
-- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`, `js/dateStatus.js` (authorization periods and date status on tiles).
+- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`, `js/dateStatus.js` (authorization periods and date status on tiles), `js/queue.js` (Queued cycle and late rules) and `js/queuePage.js` (the Queued page).
 - `tools/intake.php`, `.agents/skills/log-health-update/SKILL.md`: the AI intake helper and skill. `tools/migrate-dry-run.php`: preview a document migration on a copy.
 - `sw.php` + `includes/sw.js`, `manifest.php`, `assets/`, `includes/version.php`, `includes/offline.php`, `js/offline.js`, `js/outbox.js`, `js/merge.js`: Offline mode (see `docs/OFFLINE_MODE.md`).
 - `docs/`: epics, milestones, prompts, implementation notes, and the gauntlet contract and state.
