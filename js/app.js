@@ -234,31 +234,11 @@ function renderTimeline() {
   const result = `<div class="fp-result"><span class="filter-summary" id="tl-count">${count}</span>${filtered ? '<button type="button" class="link" data-action="tl-clear">Clear filters</button>' : by.length ? '<button type="button" class="link" data-action="tl-all">Show all entries</button>' : ''}<span class="fp-spacer"></span>${quickPreviewToggle()}</div>`;
   const moreBtn = `<button type="button" class="fp-more" data-action="tl-more" aria-expanded="${t.moreOpen ? 'true' : 'false'}" aria-controls="tl-more"><span class="fp-more-chev" aria-hidden="true">${t.moreOpen ? '▾' : '▸'}</span><span class="fp-more-text"><b>Narrow further</b><small>Type, tag, date status, document</small></span>${narrowCount ? `<span class="count">${narrowCount} on</span>` : ''}</button>`;
   const morePanel = `<div id="tl-more" class="fp-more-panel"${t.moreOpen ? '' : ' hidden'}><p class="fp-more-hint">Optional. These limit whatever Show and Views already include. Leave them off to keep every type, tag, and status.</p>${typesRow}${tagsRow}${statusRows}</div>`;
-  const listHTML = monthHTML || '<div class="empty"><p>No timeline items match.</p></div>';
   app.innerHTML = `<div class="page-heading"><div><p class="eyebrow">Everything, in order</p><h1>Timeline</h1><p class="muted">Every dated field becomes an event: visits, follow-ups, authorization expirations, appeal deadlines, reorder dates, treatment courses.</p></div></div>
     <div class="filters fp" aria-label="Timeline filters">${result}${filterRow}${viewsRow}${t.disEdit ? '<p class="dis-banner" role="status"><b>Edit Disruption mode.</b> Grayed-out items are not in the Disruptions filter. Click one to add it, or click an item that is in to take it out. Changes save right away.</p>' : ''}<div class="fp-disclose">${moreBtn}${morePanel}</div></div>
-    ${timelineQuote(cond, listHTML)}`;
+    ${monthHTML || '<div class="empty"><p>No timeline items match.</p></div>'}`;
   document.querySelector('#tl-cond').onchange = e => { t.conditionId = e.target.value; renderTimeline(); };
   bindSearch('tl-search', v => { t.query = v; });
-  bindTimelineQuote();
-}
-// The colored bar is the blockquote mark. Hover reads the condition; a click keeps the name up.
-function timelineQuote(cond, html) {
-  if (!cond) return html;
-  return `<div class="tl-quote" style="--cond-color:${esc(cond.color)}"><button type="button" class="tl-quote-bar" data-action="tl-quote" aria-expanded="false" aria-label="Filtered to ${esc(cond.name)}"><span class="tl-quote-name" aria-hidden="true"><i aria-hidden="true"></i><span><small>Condition</small>${esc(cond.name)}</span></span></button><div class="tl-quote-body">${html}</div></div>`;
-}
-function bindTimelineQuote() {
-  const bar = document.querySelector('.tl-quote-bar');
-  if (!bar) return;
-  const name = bar.querySelector('.tl-quote-name');
-  const place = ev => {
-    if (bar.classList.contains('is-pinned') || !ev) return;
-    const h = name.offsetHeight || 32;
-    const y = ev.clientY - bar.getBoundingClientRect().top - h / 2;
-    name.style.top = `${Math.min(Math.max(y, 0), Math.max(0, bar.clientHeight - h))}px`;
-  };
-  bar.addEventListener('pointermove', place);
-  bar.addEventListener('pointerdown', place);
 }
 // Saved views (t27u): named filter sets on the Timeline. One click restores types, tags, the
 // Disruptions toggle, condition, and range; clicking the active one again turns it off (t45u).
@@ -389,18 +369,6 @@ async function action(name, id, el) {
     }
     case 'toggle-quick-preview': return setQuickPreview(!quickPreviewOn());
     case 'tl-clear': Object.assign(ui.timeline, { typeIds: new Set(), tagIds: new Set(), depIds: new Set(), docIds: new Set(), query: '' }); return render();
-    case 'tl-quote': {
-      const pinned = el.classList.toggle('is-pinned');
-      el.setAttribute('aria-expanded', pinned ? 'true' : 'false');
-      if (pinned) el.classList.remove('is-quiet');
-      else {
-        el.classList.add('is-quiet');
-        const clear = () => { el.classList.remove('is-quiet'); el.removeEventListener('pointerleave', clear); el.removeEventListener('blur', clear); };
-        el.addEventListener('pointerleave', clear);
-        el.addEventListener('blur', clear);
-      }
-      return;
-    }
     case 'doc-kind': toggle(ui.docs.kinds, id); return render();
     case 'doc-label': toggle(ui.docs.labelIds, id); return render();
     case 'doc-group': ui.docs.group = id; return render();
