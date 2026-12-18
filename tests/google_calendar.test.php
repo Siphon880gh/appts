@@ -73,6 +73,11 @@ $sync2 = google_sync_items('wf', [['key' => 'e1:date', 'title' => 'Visit (moved)
 ok($sync2['created'] === 0 && $sync2['updated'] === 1, 'second sync updates the same Google event');
 $status = google_status('wf');
 ok($status['connected'] && $status['calendarName'] === 'Appts' && $status['events'][0]['title'] === 'Visit' && $status['events'][0]['end'] === '2026-12-16' && $status['events'][0]['location'] === 'Clinic', 'status lists the selected calendar and its events');
+$w = google_window(56);
+$span = (new DateTime($w['start']))->diff(new DateTime($w['end']))->days;
+ok($span === 55 && $w['spanDays'] === 56 && (new DateTime($w['start']))->format('w') === '0', 'refresh loads 56 days from the Sunday two weeks ago, and the last day is included');
+ok($status['windowStart'] === $w['start'] && $status['windowEnd'] === $w['end'] && $status['spanDays'] === 56, 'status names the first and last day refresh loaded');
+ok(google_window(12)['spanDays'] === 56 && google_window(180)['spanDays'] === 180 && google_window(365)['spanDays'] === 365, 'the load can be 56 days, 6 months, or 1 year');
 ok($status['secondaryCalendars'] === [] && $status['events'][0]['secondary'] === false, 'no secondary calendars until one is added');
 ok(!isset($status['clientSecret']) && $status['hasSecret'] === true, 'status never includes the client secret');
 

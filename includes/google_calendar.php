@@ -425,36 +425,62 @@ function google_list_calendars(string $account): array {
     return $out;
 }
 
-function google_list_events(string $account, string $calendarId): array {
+/** How far Refresh may look. 56 days is the default; 180 and 365 extend it. */
+function google_span_days(int $spanDays): int {
+    return in_array($spanDays, [56, 180, 365], true) ? $spanDays : 56;
+}
+
+/** Inclusive dates Refresh will load: Sunday two weeks ago, through $spanDays after that (the last day is included). */
+function google_window(int $spanDays = 56): array {
+    $spanDays = google_span_days($spanDays);
     $tz = new DateTimeZone(GOOGLE_CAL_TZ);
     $start = new DateTime('today', $tz);
     $start->modify('-' . (int) $start->format('w') . ' days'); // Sunday of this week
     $start->modify('-14 days'); // previous 2-week page
-    $end = (clone $start)->modify('+56 days');
-    $qs = http_build_query([
-        'singleEvents' => 'true',
-        'orderBy' => 'startTime',
-        'timeMin' => $start->format(DateTime::ATOM),
-        'timeMax' => $end->format(DateTime::ATOM),
-        'maxResults' => 100,
-    ]);
-    $res = google_api($account, 'GET', GOOGLE_CAL_API . '/calendars/' . rawurlencode($calendarId) . '/events?' . $qs);
-    if (($res['status'] ?? 0) >= 400) throw new InvalidArgumentException(google_google_error($res, 'Could not load calendar events.'));
+    $start->setTime(0, 0, 0);
+    $endExclusive = (clone $start)->modify('+' . $spanDays . ' days');
+    $last = (clone $endExclusive)->modify('-1 day');
+    return [
+        'start' => $start->format('Y-m-d'),
+        'end' => $last->format('Y-m-d'),
+        'timeMin' => $start,
+        'timeMax' => $endExclusive,
+        'spanDays' => $spanDays,
+    ];
+}
+
+function google_list_events(string $account, string $calendarId, ?array $window = null): array {
+    $window = $window ?? google_window();
     $out = [];
-    foreach ($res['json']['items'] ?? [] as $ev) {
-        if (!is_array($ev)) continue;
-        $allDay = isset($ev['start']['date']);
-        $when = $allDay ? (string) $ev['start']['date'] : (string) ($ev['start']['dateTime'] ?? '');
-        $until = $allDay ? (string) ($ev['end']['date'] ?? '') : (string) ($ev['end']['dateTime'] ?? '');
-        $out[] = [
-            'id' => (string) ($ev['id'] ?? ''),
-            'title' => (string) ($ev['summary'] ?? '(No title)'),
-            'start' => $when,
-            'end' => $until,
-            'allDay' => $allDay,
-            'location' => (string) ($ev['location'] ?? ''),
-            'htmlLink' => (string) ($ev['htmlLink'] ?? ''),
+    $page = '';
+    for ($n = 0; $n < 10; $n++) {
+        $query = [
+            'singleEvents' => 'true',
+            'orderBy' => 'startTime',
+            'timeMin' => $window['timeMin']->format(DateTime::ATOM),
+            'timeMax' => $window['timeMax']->format(DateTime::ATOM),
+            'maxResults' => 250,
         ];
+        if ($page !== '') $query['pageToken'] = $page;
+        $res = google_api($account, 'GET', GOOGLE_CAL_API . '/calendars/' . rawurlencode($calendarId) . '/events?' . http_build_query($query));
+        if (($res['status'] ?? 0) >= 400) throw new InvalidArgumentException(google_google_error($res, 'Could not load calendar events.'));
+        foreach ($res['json']['items'] ?? [] as $ev) {
+            if (!is_array($ev)) continue;
+            $allDay = isset($ev['start']['date']);
+            $when = $allDay ? (string) $ev['start']['date'] : (string) ($ev['start']['dateTime'] ?? '');
+            $until = $allDay ? (string) ($ev['end']['date'] ?? '') : (string) ($ev['end']['dateTime'] ?? '');
+            $out[] = [
+                'id' => (string) ($ev['id'] ?? ''),
+                'title' => (string) ($ev['summary'] ?? '(No title)'),
+                'start' => $when,
+                'end' => $until,
+                'allDay' => $allDay,
+                'location' => (string) ($ev['location'] ?? ''),
+                'htmlLink' => (string) ($ev['htmlLink'] ?? ''),
+            ];
+        }
+        $page = (string) ($res['json']['nextPageToken'] ?? '');
+        if ($page === '') break;
     }
     return $out;
 }
@@ -551,7 +577,7 @@ function google_sync_items(string $account, array $items): array {
     return ['created' => $created, 'updated' => $updated, 'total' => count($items), 'lastSync' => $state['lastSync']];
 }
 
-function google_status(string $account): array {
+function google_status(string $account, int $spanDays = 56): array {
     $pub = google_public_app_config();
     $state = google_account_state($account);
     $out = $pub + [
@@ -564,6 +590,9 @@ function google_status(string $account): array {
         'secondaryCalendars' => [],
         'events' => [],
         'error' => '',
+        'windowStart' => '',
+        'windowEnd' => '',
+        'spanDays' => google_span_days($spanDays),
     ];
     if (!$out['connected'] || !$out['configured']) return $out;
     try {
@@ -583,9 +612,13 @@ function google_status(string $account): array {
             'error' => '',
         ];
     }
+    $window = google_window($spanDays);
+    $out['windowStart'] = $window['start'];
+    $out['windowEnd'] = $window['end'];
+    $out['spanDays'] = $window['spanDays'];
     if ($out['calendarId'] !== '') {
         try {
-            foreach (google_list_events($account, $out['calendarId']) as $ev) {
+            foreach (google_list_events($account, $out['calendarId'], $window) as $ev) {
                 $ev['secondary'] = false;
                 $ev['calendarId'] = $out['calendarId'];
                 $ev['calendarName'] = $out['calendarName'];
@@ -597,7 +630,7 @@ function google_status(string $account): array {
     }
     foreach ($out['secondaryCalendars'] as $i => $sec) {
         try {
-            foreach (google_list_events($account, $sec['id']) as $ev) {
+            foreach (google_list_events($account, $sec['id'], $window) as $ev) {
                 $ev['secondary'] = true;
                 $ev['calendarId'] = $sec['id'];
                 $ev['calendarName'] = $sec['name'];

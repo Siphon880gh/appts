@@ -79,7 +79,7 @@ try {
     if (!$account) reply(['error' => 'Please sign in again.'], 401);
     $user = $account['username'];
 
-    if ($action === 'google-status' && $method === 'GET') reply(google_status($user));
+    if ($action === 'google-status' && $method === 'GET') reply(google_status($user, (int) ($_GET['span'] ?? 56)));
     if ($action === 'google-config' && $method === 'POST') {
         $body = json_body();
         reply(google_save_app_config((string) ($body['clientId'] ?? ''), (string) ($body['clientSecret'] ?? '')));

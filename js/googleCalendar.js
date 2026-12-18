@@ -12,6 +12,15 @@ import { queueing } from './outbox.js';
 const TZ = 'America/Los_Angeles';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MAX_CELL_EVENTS = 3;
+const SPAN_KEY = 'appts.gcal.span';
+const SPAN_DAYS = [56, 180, 365];
+const longDate = ymd => new Date(ymd + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+const savedSpan = () => {
+  try {
+    const n = Number(localStorage.getItem(SPAN_KEY));
+    return SPAN_DAYS.includes(n) ? n : 56;
+  } catch { return 56; }
+};
 
 export function upcomingForCalendar(doc) {
   return S.upcoming(doc).map(ev => {
@@ -36,6 +45,7 @@ const ico = (paths, cls = 'gcal-ico') =>
   `<svg class="${cls}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 const ICO = {
   refresh: ico('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'),
+  send: ico('<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'),
   gear: ico('<path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H8.6a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V8.6a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   chevL: ico('<path d="m15 18-6-6 6-6"/>'),
   chevR: ico('<path d="m9 18 6-6-6-6"/>'),
@@ -161,10 +171,15 @@ function eventChip(ev) {
     : `<span class="${cls}"${style}${tip}>${inner}</span>`;
 }
 
-function twoWeekFrame(events, weeksStart) {
+function twoWeekFrame(events, weeksStart, window = {}) {
   const today = todayLocal();
   const start = weeksStart || sundayOf(today);
   const end = ymdAdd(start, 13);
+  const loadedFrom = window.start || '';
+  const loadedThrough = window.end || '';
+  const outside = date => !!(loadedFrom && loadedThrough && (date < loadedFrom || date > loadedThrough));
+  const prevBlocked = !!(loadedFrom && ymdAdd(start, -1) < loadedFrom);
+  const nextBlocked = !!(loadedThrough && ymdAdd(start, 14) > loadedThrough);
   const byDate = new Map();
   for (const ev of events || []) {
     const date = eventDay(ev);
@@ -183,11 +198,15 @@ function twoWeekFrame(events, weeksStart) {
     const more = dayEvents.length - shown.length;
     const isToday = date === today;
     const isWeekend = i % 7 === 0 || i % 7 === 6;
+    const unloaded = outside(date);
     const num = String(Number(date.slice(8, 10)));
     const monthTick = date.slice(8, 10) === '01' ? new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short' }) + ' ' : '';
-    cells.push(`<div class="gcal-cell${isToday ? ' is-today' : ''}${isWeekend ? ' is-weekend' : ''}" data-date="${esc(date)}" aria-label="${esc(dayTitle(date))}, ${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}">
+    const dayLabel = unloaded
+      ? `${dayTitle(date)}, not loaded`
+      : `${dayTitle(date)}, ${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}`;
+    cells.push(`<div class="gcal-cell${isToday ? ' is-today' : ''}${isWeekend ? ' is-weekend' : ''}${unloaded ? ' is-outside' : ''}" data-date="${esc(date)}" aria-label="${esc(dayLabel)}">
       <div class="gcal-cell-head"><span class="gcal-daynum${isToday ? ' is-today' : ''}">${esc(monthTick + num)}</span></div>
-      <div class="gcal-cell-events">${shown.map(eventChip).join('')}${more > 0 ? `<span class="gcal-more">+${more} more</span>` : ''}</div>
+      <div class="gcal-cell-events">${unloaded ? '' : `${shown.map(eventChip).join('')}${more > 0 ? `<span class="gcal-more">+${more} more</span>` : ''}`}</div>
     </div>`);
   }
   return `<div class="gcal-frame" role="region" aria-label="Google Calendar, two weeks">
@@ -195,8 +214,8 @@ function twoWeekFrame(events, weeksStart) {
       <div class="gcal-brand">${GCAL_MARK}<span>Calendar</span></div>
       <h3 class="gcal-range">${esc(rangeTitle(start, end))}</h3>
       <div class="gcal-nav">
-        <button type="button" class="gcal-nav-btn" id="gcal-prev" aria-label="Previous 2 weeks">${ICO.chevL}</button>
-        <button type="button" class="gcal-nav-btn" id="gcal-next" aria-label="Next 2 weeks">${ICO.chevR}</button>
+        <button type="button" class="gcal-nav-btn" id="gcal-prev" aria-label="Previous 2 weeks"${prevBlocked ? ` disabled title="Not loaded before ${esc(longDate(loadedFrom))}"` : ''}>${ICO.chevL}</button>
+        <button type="button" class="gcal-nav-btn" id="gcal-next" aria-label="Next 2 weeks"${nextBlocked ? ` disabled title="Not loaded past ${esc(longDate(loadedThrough))}"` : ''}>${ICO.chevR}</button>
         <button type="button" class="gcal-today-btn" id="gcal-today">Today</button>
       </div>
     </div>
@@ -256,18 +275,32 @@ function settingsPanel(st, { showSetup = false } = {}) {
   </div>${gcalShorthandList(store.doc)}`;
 }
 
-function toolsHTML(st, { settingsOpen, ready }) {
-  const bits = [];
-  if (ready) {
-    bits.push(`<button type="button" class="gcal-icon-btn" id="gcal-refresh" aria-label="Refresh calendar">${ICO.refresh}</button>`);
-    bits.push(`<button type="button" class="primary gcal-send" id="gcal-sync" title="${esc(SEND_TITLE)}">${SEND_LABEL}</button>`);
-  }
-  if (st.configured) {
-    bits.push(`<button type="button" class="gcal-icon-btn${settingsOpen ? ' is-on' : ''}" id="gcal-gear" aria-pressed="${settingsOpen ? 'true' : 'false'}" aria-label="Google Calendar settings">${ICO.gear}</button>`);
-  }
-  return bits.join('');
+function windowNote(st, spanDays) {
+  if (!st.windowStart || !st.windowEnd) return '';
+  const opts = SPAN_DAYS.map(n => {
+    const through = longDate(ymdAdd(st.windowStart, n - 1));
+    return `<option value="${n}"${n === spanDays ? ' selected' : ''}>Through ${esc(through)}</option>`;
+  }).join('');
+  return `<p class="gcal-window" id="gcal-window">Refresh loads through <b>${esc(longDate(st.windowEnd))}</b>. <label>Load further <select id="gcal-span">${opts}</select></label></p>`;
 }
-
+const tipBtn = (id, tip, label, icon, { aria = label, cls = '', attrs = '' } = {}) =>
+  `<button type="button" class="gcal-tip${cls}" id="${id}" data-gcal-tip="${tip}" aria-label="${esc(aria)}"${attrs}>${icon}<span class="gcal-tip-label" aria-hidden="true">${esc(label)}</span></button>`;
+function toolsHTML(st, { settingsOpen, ready, spanDays, windowOpen }) {
+  const sync = [];
+  if (ready) {
+    const through = st.windowEnd ? longDate(st.windowEnd) : '';
+    const rangeLabel = windowOpen ? 'Hide how far refresh loads' : 'How far refresh loads';
+    const chevron = st.windowEnd
+      ? tipBtn('gcal-window-toggle', 'window', rangeLabel, `<span class="gcal-tip-chev" aria-hidden="true">${windowOpen ? '▾' : '▸'}</span>`, { cls: ` gcal-window-toggle${windowOpen ? ' is-on' : ''}`, attrs: ` aria-expanded="${windowOpen ? 'true' : 'false'}" aria-controls="gcal-window"` })
+      : '';
+    sync.push(`<div class="gcal-refresh-group"><div class="gcal-refresh-pair">${tipBtn('gcal-refresh', 'refresh', 'Refresh', ICO.refresh, { aria: through ? `Refresh calendar. Loads through ${through}` : 'Refresh calendar' })}${chevron}</div>${windowOpen ? windowNote(st, spanDays) : ''}</div>`);
+    sync.push(tipBtn('gcal-sync', 'send', SEND_LABEL, ICO.send, { cls: ' primary gcal-send', attrs: ` title="${esc(SEND_TITLE)}"` }));
+  }
+  const gear = st.configured
+    ? `<div class="gcal-settings-row"><button type="button" class="gcal-icon-btn${settingsOpen ? ' is-on' : ''}" id="gcal-gear" aria-pressed="${settingsOpen ? 'true' : 'false'}" aria-label="Google Calendar settings">${ICO.gear}</button></div>`
+    : '';
+  return `${sync.length ? `<div class="gcal-sync-row">${sync.join('')}</div>` : ''}${gear}`;
+}
 function mainBody(st, weeksStart) {
   if (!st.configured) return setupForm(st);
   if (!st.connected) {
@@ -281,7 +314,7 @@ function mainBody(st, weeksStart) {
     return `<p class="gcal-intro">Pick the Google Calendar that should receive this app’s Upcoming dates.</p>${pickForm(st)}`;
   }
   if (st.error) return `<p class="form-error" role="alert">${esc(st.error)}</p><p class="fine"><button type="button" class="link" id="gcal-refresh">Retry</button></p>`;
-  return `${calendarNote(st)}${twoWeekFrame(st.events || [], weeksStart)}`;
+  return `${calendarNote(st)}${twoWeekFrame(st.events || [], weeksStart, { start: st.windowStart, end: st.windowEnd })}`;
 }
 
 function calendarNote(st) {
@@ -304,25 +337,43 @@ export function bindGoogleCalendar() {
   let showSetup = false;
   let settingsOpen = false;
   let weeksStart = sundayOf(todayLocal());
+  let spanDays = savedSpan();
+  let windowOpen = false;
+  let hoverTip = '';
+  let pinnedTip = '';
+  const paintTips = () => {
+    const id = hoverTip || pinnedTip;
+    tools.querySelectorAll('.gcal-tip').forEach(el => el.classList.toggle('is-labeled', !!id && el.dataset.gcalTip === id));
+  };
 
   const ready = () => !!(status && status.configured && status.connected && status.calendarId && !status.error);
   const expand = () => { setGcalOpen(true); applyOpen(panel, true); };
+  const loadStatus = () => api('google-status', { query: { span: spanDays } });
+  const clampWeeks = () => {
+    const from = status?.windowStart, through = status?.windowEnd;
+    if (!from || !through) return;
+    if (weeksStart > through) weeksStart = sundayOf(through);
+    if (ymdAdd(weeksStart, 13) < from) weeksStart = sundayOf(from);
+  };
   const draw = () => {
     if (!status) return;
+    clampWeeks();
     panel.dataset.view = 'weeks';
-    tools.innerHTML = toolsHTML(status, { settingsOpen: settingsOpen || showSetup, ready: ready() });
+    tools.innerHTML = toolsHTML(status, { settingsOpen: settingsOpen || showSetup, ready: ready(), spanDays, windowOpen });
     settingsEl.hidden = !status.configured || !(settingsOpen || showSetup);
     if (!settingsEl.hidden) {
       settingsEl.innerHTML = settingsPanel(status, { showSetup });
       bindGcalShorthand(settingsEl);
     } else settingsEl.innerHTML = '';
     body.innerHTML = mainBody(status, weeksStart);
+    paintTips();
   };
-  const refresh = async () => {
+  const refresh = async ({ announce = false } = {}) => {
     body.innerHTML = '<p class="muted">Opening Google Calendar…</p>';
     try {
-      status = await api('google-status');
+      status = await loadStatus();
       draw();
+      if (announce && status.windowEnd) notice(`Refresh loads through ${longDate(status.windowEnd)}.`);
     } catch (err) {
       body.innerHTML = `<p class="form-error" role="alert">${esc(err.message)}</p>`;
     }
@@ -342,7 +393,35 @@ export function bindGoogleCalendar() {
     }
   }
 
+  panel.addEventListener('change', e => {
+    if (e.target.id !== 'gcal-span') return;
+    const n = Number(e.target.value);
+    if (!SPAN_DAYS.includes(n) || n === spanDays) return;
+    spanDays = n;
+    try { localStorage.setItem(SPAN_KEY, String(n)); } catch { /* private mode: this visit only */ }
+    refresh({ announce: true });
+  });
+  tools.addEventListener('pointerover', e => {
+    const tip = e.target.closest?.('.gcal-tip');
+    if (!tip || !tools.contains(tip) || hoverTip === tip.dataset.gcalTip) return;
+    hoverTip = tip.dataset.gcalTip;
+    paintTips();
+  });
+  tools.addEventListener('pointerleave', () => { hoverTip = ''; paintTips(); });
+  tools.addEventListener('focusin', e => {
+    const tip = e.target.closest?.('.gcal-tip');
+    if (!tip) return;
+    hoverTip = tip.dataset.gcalTip;
+    paintTips();
+  });
+  tools.addEventListener('focusout', e => {
+    if (e.relatedTarget && tools.contains(e.relatedTarget)) return;
+    hoverTip = '';
+    paintTips();
+  });
   panel.addEventListener('click', async e => {
+    const tip = e.target.closest?.('.gcal-tip');
+    if (tip && tools.contains(tip)) { pinnedTip = tip.dataset.gcalTip || ''; hoverTip = pinnedTip; paintTips(); }
     if (e.target.closest('#gcal-toggle')) {
       const next = !gcalOpen();
       setGcalOpen(next);
@@ -362,10 +441,13 @@ export function bindGoogleCalendar() {
       draw();
       return;
     }
-    if (e.target.closest('#gcal-prev')) { weeksStart = ymdAdd(weeksStart, -14); draw(); return; }
-    if (e.target.closest('#gcal-next')) { weeksStart = ymdAdd(weeksStart, 14); draw(); return; }
+    const prev = e.target.closest('#gcal-prev');
+    if (prev) { if (!prev.disabled) { weeksStart = ymdAdd(weeksStart, -14); draw(); } return; }
+    const next = e.target.closest('#gcal-next');
+    if (next) { if (!next.disabled) { weeksStart = ymdAdd(weeksStart, 14); draw(); } return; }
     if (e.target.closest('#gcal-today')) { weeksStart = sundayOf(todayLocal()); draw(); return; }
-    if (e.target.closest('#gcal-refresh')) { refresh(); return; }
+    if (e.target.closest('#gcal-window-toggle')) { windowOpen = !windowOpen; draw(); return; }
+    if (e.target.closest('#gcal-refresh')) { refresh({ announce: true }); return; }
     if (e.target.closest('#gcal-edit-creds')) { showSetup = true; settingsOpen = true; expand(); draw(); return; }
     if (e.target.closest('#gcal-cancel-creds')) { showSetup = false; draw(); return; }
     const removeBtn = e.target.closest('[data-gcal-remove]');
@@ -373,7 +455,7 @@ export function bindGoogleCalendar() {
       removeBtn.disabled = true;
       try {
         await api('google-calendar', { body: { remove: removeBtn.dataset.gcalRemove } });
-        status = await api('google-status');
+        status = await loadStatus();
         settingsOpen = true;
         draw();
         notice('Secondary calendar removed. The primary calendar is unchanged.');
@@ -382,7 +464,7 @@ export function bindGoogleCalendar() {
     }
     if (e.target.closest('#gcal-disconnect')) {
       e.target.disabled = true;
-      try { await api('google-disconnect', { body: {} }); status = await api('google-status'); showSetup = false; settingsOpen = true; draw(); notice('Google Calendar disconnected.'); }
+      try { await api('google-disconnect', { body: {} }); status = await loadStatus(); showSetup = false; settingsOpen = true; draw(); notice('Google Calendar disconnected.'); }
       catch (err) { notice(err.message); e.target.disabled = false; }
       return;
     }
@@ -392,17 +474,21 @@ export function bindGoogleCalendar() {
       const items = upcomingForCalendar(store.doc);
       if (!items.length) return notice('Nothing upcoming to send to Google Calendar.');
       btn.disabled = true;
-      btn.textContent = `Sending ${items.length}…`;
+      btn.classList.add('is-labeled');
+      const label = btn.querySelector('.gcal-tip-label');
+      if (label) label.textContent = `Sending ${items.length}…`;
       try {
         const result = await api('google-sync', { body: { items } });
-        status = await api('google-status');
+        status = await loadStatus();
         expand();
         draw();
         notice(`Sent ${result.total} Upcoming date${result.total === 1 ? '' : 's'} to Google Calendar (${result.created} new, ${result.updated} updated).`);
       } catch (err) {
         notice(err.message);
-        btn.disabled = false;
-        btn.textContent = SEND_LABEL;
+        if (btn.isConnected) {
+          btn.disabled = false;
+          if (label) label.textContent = SEND_LABEL;
+        }
       }
     }
   });
@@ -445,7 +531,7 @@ export function bindGoogleCalendar() {
       submit.disabled = true;
       try {
         await api('google-calendar', { body: { role: 'secondary', calendarId: secondary.elements.calendarId.value } });
-        status = await api('google-status');
+        status = await loadStatus();
         settingsOpen = true;
         expand();
         draw();
@@ -458,7 +544,7 @@ export function bindGoogleCalendar() {
       submit.disabled = true;
       try {
         await api('google-calendar', { body: { calendarId: pick.elements.calendarId.value } });
-        status = await api('google-status');
+        status = await loadStatus();
         settingsOpen = false;
         draw();
         expand();

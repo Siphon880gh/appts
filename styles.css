@@ -728,11 +728,11 @@ html.cs-open body{padding-bottom:44vh}
 @keyframes qp-sheet-in{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 @media print{.qp-pop,.qp-peek,.qp-kbd{display:none!important}}
 /* Google Calendar: collapsed bar by default; expand to check Upcoming dates landed */
-.gcal{--gcal:#1a73e8;--gcal-ink:#1967d2;--gcal-soft:#e8f0fe;--gcal-line:#dadce0;--gcal-mute:#70757a;--gcal-text:#3c4043;--gcal-face:Roboto,Arial,sans-serif;background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--accent);padding:18px 20px 20px;margin:0 0 34px}
+.gcal{--gcal:#1a73e8;--gcal-ink:#1967d2;--gcal-soft:#e8f0fe;--gcal-line:#dadce0;--gcal-mute:#70757a;--gcal-text:#3c4043;--gcal-face:Roboto,Arial,sans-serif;position:relative;container-type:inline-size;background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--accent);padding:18px 20px 20px;margin:0 0 34px}
 .gcal.is-collapsed{padding:10px 14px;margin-bottom:22px}
-.gcal-head{display:flex;align-items:center;gap:10px;min-height:32px;margin-bottom:12px}
+.gcal-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 16px;min-height:32px;margin-bottom:12px}
 .gcal.is-collapsed .gcal-head{margin-bottom:0}
-.gcal-toggle{display:flex;align-items:flex-start;gap:8px;flex:1;min-width:0;margin:0;padding:4px 8px 4px 2px;border:0;background:transparent;text-align:left;cursor:pointer;min-height:44px;color:inherit}
+.gcal-toggle{display:flex;align-items:flex-start;gap:8px;flex:1 1 20rem;min-width:min(100%,20rem);margin:0;padding:4px 8px 4px 2px;border:0;background:transparent;text-align:left;cursor:pointer;min-height:44px;color:inherit}
 .gcal-toggle:hover,.gcal-toggle:focus-visible{background:var(--soft)}
 .gcal-chev{flex:none;width:1.1em;margin-top:4px;font-size:13px;font-weight:700;color:#24496e;line-height:1}
 .gcal-head-text{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -754,13 +754,35 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-primary>.muted{margin:0}
 .gcal-secondary{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .gcal-secondary>.fine{margin:0 0 8px}
-.gcal-tools{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:none}
+.gcal-tools{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:0 1 auto;max-width:100%;min-width:0}
+.gcal-sync-row{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:flex-end;gap:4px;max-width:100%}
+.gcal-refresh-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px;max-width:100%;min-width:0}
+.gcal-refresh-pair{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden}
+.gcal-refresh-pair .gcal-tip{border:0;border-radius:0;background:transparent}
+.gcal-refresh-pair .gcal-window-toggle{border-left:1px solid var(--line);min-width:28px;padding:0 7px;font-size:14px;font-weight:700;color:#24496e}
+.gcal-refresh-pair .gcal-tip:hover,.gcal-refresh-pair .gcal-tip:focus-visible,.gcal-refresh-pair .gcal-window-toggle.is-on{background:var(--soft);color:#1f5f99}
+.gcal-settings-row{display:flex;justify-content:flex-end;order:-1}
+/* Narrow card: gear stays in the top-right corner, and Send sits apart from the refresh group. */
+@container (max-width:64rem){
+  .gcal-settings-row{position:absolute;top:12px;right:12px;z-index:2}
+  .gcal.is-collapsed .gcal-settings-row{top:8px;right:8px}
+  .gcal-head{gap:16px}
+  .gcal-toggle{flex:1 0 100%;max-width:100%;min-width:0;padding-right:48px}
+  .gcal-tools{flex:1 1 100%}
+  .gcal-sync-row{gap:24px 14px}
+  .gcal-refresh-group{gap:8px;padding-bottom:2px}
+}
 .gcal-icon-btn{width:36px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border-color:transparent;color:var(--ink)}
 .gcal-icon-btn:hover{background:var(--soft);border-color:var(--line)}
 .gcal-icon-btn.is-on,.gcal-icon-btn[aria-pressed=true]{background:var(--soft);color:#1f5f99}
 .gcal-ico{display:block}
-.gcal-tools .primary{min-height:36px;padding:6px 12px}
-.gcal-send{max-width:100%;white-space:normal;text-align:center;line-height:1.25}
+.gcal-tools .primary{min-height:36px}
+button.gcal-tip{width:auto;min-width:36px;height:36px;min-height:36px;padding:0 8px;gap:0;justify-content:center;border-color:transparent}
+button.gcal-tip.is-labeled{gap:6px;padding-right:12px}
+.gcal-tip-label{min-width:0;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font:700 12px var(--body);letter-spacing:0;text-transform:none}
+button.gcal-tip.is-labeled .gcal-tip-label{max-width:22rem;opacity:1}
+button.gcal-send{max-width:100%}
+.gcal-tip-chev{display:block;line-height:1}
 .gcal-settings{margin:0 0 14px;padding:12px 14px;background:var(--soft);border:1px solid var(--line)}
 .gcal-intro{margin:0 0 10px}
 .gcal-steps{margin:4px 0 16px;padding-left:18px}
@@ -821,6 +843,12 @@ html.cs-open body{padding-bottom:44vh}
 .gcal-cell{min-height:118px;padding:4px 4px 6px;border-right:1px solid var(--gcal-line);border-bottom:1px solid var(--gcal-line);background:#fff}
 .gcal-cell:nth-child(7n){border-right:0}
 .gcal-cell.is-weekend{background:#f8f9fa}
+.gcal-cell.is-outside{background:#eceff1}
+.gcal-cell.is-outside .gcal-daynum{color:#b0b6bc}
+.gcal-window{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 14px;margin:4px 0 0;font-size:13px;color:var(--muted);text-align:right;min-width:0;max-width:100%}
+.gcal-window b{color:var(--ink);font-weight:750}
+.gcal-window label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:700;color:var(--ink);min-width:0;max-width:100%}
+.gcal-window select{width:auto;min-width:min(12em,100%);max-width:100%;margin:0;min-height:32px;padding:4px 8px}
 .gcal-cell-head{display:flex;justify-content:center;margin-bottom:4px}
 .gcal-daynum{min-width:26px;height:26px;padding:0 6px;line-height:26px;text-align:center;font-size:12px;font-weight:500;color:#3c4043;border-radius:13px}
 .gcal-daynum.is-today{background:var(--gcal);color:#fff;font-weight:600}
