@@ -106,6 +106,22 @@ Deadlines work the same way: an insurance event with **Respond by** runs from it
 
 Letters gained the optional **Valid from** date with document version 4 (added right after Issued in built-in letter types; backed up first, records untouched, a field you removed stays removed).
 
+### Where a period shows, and reminder events
+
+On **Entry types**, a type with a start and a last date can turn on **Show timeline adjustment**, **Spawn timeline**, or both. Leave both off and the period stays at its start date, as above. Letters, appeals, insurance events, and home health authorizations qualify, and so does a type of your own that has a start date plus Valid until, Respond by, or Deadline.
+
+**Show timeline adjustment.** On the entry (or from the expanded date range on the timeline) choose the **last date**, the **start date**, or **25%**, **33%**, **50%**, **66%**, or **75%** of the way from the start to the last date. 75% is three quarters of the way across the period. The row is labeled with that basis, for example **75% before end date**. A point other than the start is marked **Needs attention**. The period's own start and last date fold into the rows you picked, and Upcoming still lists the deadline itself.
+
+**Spawn timeline.** Add as many extra events as you need at those same points, including more than one at the same point. Each has its own note, such as "Call the plan about this authorization". Each one is its own row on the timeline and in Upcoming, labeled **Reminder · 75% before end date**, and marked **Needs attention**. Use them as follow-up reminders, for example when an authorization is running out. A percent or the last date waits until that last date is filled in.
+
+Turning a switch off hides that behavior. What you already chose stays on the entry, and comes back if you turn the switch on again.
+
+### Problem / Resolved
+
+On **Entry types**, any type can turn on **Problem / Resolved**. Letters, appeals, insurance events, and home health authorizations start with it on. Each entry then shows a **Problem** badge with a chevron, beside the title on the timeline, in Upcoming, and on the condition page. The chevron opens a popover under the badge, the same way a condition's status opens its resolved date. The date in that popover is labeled **Resolve**. Under it, **Associated Information** holds **Notes**, **Links**, and **Files/Docs**.
+
+Set **Resolved** to a date and the flag becomes **Resolved** with that date. Clear the date and it is a problem again. The popover also keeps **notes**, **links** (http or https), and **files** with that resolution. Those stay if you clear the date. The entry's detail shows them too, and the files are listed with the entry on the Documents page.
+
 ### Need your input
 
 When an approved referral or prior authorization (or a home health authorization) is missing its start or end date, the condition page lists it under **Need your input**, near the top. Each item names the record and the missing date (with the Issued date as a hint, never prefilled). Enter the date and choose **Save**: it saves like any other edit (Offline mode included) and the item disappears. The section is hidden when nothing is missing. New kinds of missing-information checks are added as rules in `S.NEEDS_INPUT_RULES` (`js/schema.js`).
@@ -223,7 +239,7 @@ Documents lists **one card per stored file** (files are named by their SHA-256),
 
 ## Extensible entry types
 
-**Entry types** lets you rename any type, choose its icon and color, add, remove, or reorder fields, and add new types. Field kinds are text, long text, date, number, select, checkbox, and link to another record. A custom type with no icon gets a placeholder icon. Badge text is always black or white, whichever reads better.
+**Entry types** lets you rename any type, choose its icon and color, add, remove, or reorder fields, and add new types. Field kinds are text, long text, date, number, select, checkbox, and link to another record. A custom type with no icon gets a placeholder icon. Badge text is always black or white, whichever reads better. For a type with a start and a last date, **Show timeline adjustment** and **Spawn timeline** can each be turned on, or both. Any type can also turn on **Problem / Resolved**. See [Where a period shows, and reminder events](#where-a-period-shows-and-reminder-events) and [Problem / Resolved](#problem--resolved).
 
 Removing a field or archiving a type **never deletes data**. Removed fields' values stay visible on the record under "Removed fields". Archived types leave the Add menus, but their records stay.
 
@@ -293,7 +309,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
 | `tests/thumbs.test.py` | Playwright: server previews in Documents, entry attachments, and the 📎 gallery; the thumb endpoint; the pdf.js fallback with its IndexedDB cache |
 | `tests/ui-extras.test.py` | Playwright: every modal and drawer closes on an outside click (with the unsaved-changes guard), Clinical significance (collapsed bar, bottom panel, key-phrase jumps, iPad), ★/📎 icons, Quick preview, gallery, filter panel, description popover, Memo |
-| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), document status (second slot, cycle, (i), detail, print, offline), Need your input (save, disappear, hidden when empty), and tips (appeal and use-by, none without an end date, detail, print) |
+| `tests/dates.test.py` | Playwright: authorization periods (–start, hyphen toggle by mouse and keyboard, aria-expanded, related dates, print), timeline adjustment and spawned reminders, Problem / Resolved, date status (cycle without opening, labels on hover, (i) explainer, iPad taps, reduced motion, persistence, Offline mode sync), document status (second slot, cycle, (i), detail, print, offline), Need your input (save, disappear, hidden when empty), and tips (appeal and use-by, none without an end date, detail, print) |
 | `tests/disruptions-mentions.test.py` | Playwright: Disruptions preset, Edit Disruption mode (gray, add, remove, persist, server check), the @ menu (hover, search, keyboard, Escape), saved links opening their records, 375px |
 
 The browser test needs Python Playwright with Chromium. `--screens` uses installed Google Chrome when it's present (`APPTS_BROWSER_CHANNEL=chrome`, temporary profile) because Playwright's headless shell can't render PDFs. Tests use temporary storage and never touch `storage/`.

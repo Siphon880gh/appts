@@ -232,6 +232,12 @@ function clean_type(array $v, ?array $old): array {
         'color' => valid_color($v['color'] ?? ''),
         'titleLabel' => str_field($v, 'titleLabel', 40) ?: 'Title',
         'primaryDateField' => $primary,
+        // Show timeline adjustment / spawn timeline. Either, both, or neither. An older client that
+        // omits the keys keeps what was stored.
+        'timelineAdjust' => array_key_exists('timelineAdjust', $v) ? !empty($v['timelineAdjust']) : (is_array($old) && !empty($old['timelineAdjust'])),
+        'timelineSpawn' => array_key_exists('timelineSpawn', $v) ? !empty($v['timelineSpawn']) : (is_array($old) && !empty($old['timelineSpawn'])),
+        // Problem / Resolved. An older client that omits the key keeps what was stored.
+        'problemResolve' => array_key_exists('problemResolve', $v) ? !empty($v['problemResolve']) : (is_array($old) && !empty($old['problemResolve'])),
         'fields' => $fields,
         'retiredFields' => array_values($retired),
         'builtin' => (bool) ($old['builtin'] ?? false),
@@ -413,6 +419,50 @@ function clean_span_marks($v): array {
     return array_values(array_filter(SPAN_MARKS, function ($id) use ($out) { return in_array($id, $out, true); }));
 }
 
+/** Spawned timeline reminders: as many as you want, including several at the same point, each with an optional note. */
+function clean_spawns($v): array {
+    if (!is_array($v)) fail('Timeline reminders must be a list.');
+    if (count($v) > 40) fail('An entry can have at most 40 timeline reminders.');
+    $out = [];
+    $seen = [];
+    foreach ($v as $item) {
+        if (!is_array($item)) fail('Each timeline reminder needs a date.');
+        $id = valid_id($item['id'] ?? null);
+        if (isset($seen[$id])) fail('Timeline reminder ids must be unique.');
+        $seen[$id] = true;
+        $point = $item['point'] ?? '';
+        if (!is_string($point) || !in_array($point, SPAN_MARKS, true)) fail('Unknown timeline date.');
+        $note = $item['note'] ?? '';
+        if (!is_string($note)) fail('A timeline reminder note must be text.');
+        $note = trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', $note));
+        if (mb_strlen($note) > 200) fail('A timeline reminder note must be at most 200 characters.');
+        $out[] = ['id' => $id, 'point' => $point, 'note' => $note];
+    }
+    return $out;
+}
+
+/** Problem / Resolved on an entry: a resolved date, notes, http(s) links, and files. Empty means no resolution stored. */
+function clean_resolution($v, array $doc): ?array {
+    if ($v === null || $v === '') return null;
+    if (!is_array($v)) fail('A resolution must be a record.');
+    $resolvedOn = valid_date_or_empty($v['resolvedOn'] ?? '', 'Resolved date');
+    $note = array_key_exists('note', $v) ? plain_field($v, 'note', 4000, false, 'Resolution notes') : '';
+    if (array_key_exists('urls', $v) && !is_array($v['urls'])) fail('Resolution links must be a list.');
+    $raw = is_array($v['urls'] ?? null) ? $v['urls'] : [];
+    if (count($raw) > 20) fail('A resolution can have at most 20 links.');
+    $urls = [];
+    foreach ($raw as $u) {
+        if (!is_string($u)) fail('A resolution link must be text.');
+        $u = trim($u);
+        if ($u === '') continue;
+        if (!preg_match('#\Ahttps?://\S{1,480}\z#i', $u)) fail('A resolution link must be an http or https URL.');
+        if (!in_array($u, $urls, true)) $urls[] = $u;
+    }
+    $attachments = clean_attachments($v['attachments'] ?? [], $doc);
+    if ($resolvedOn === '' && $note === '' && !$urls && !$attachments) return null;
+    return ['resolvedOn' => $resolvedOn, 'note' => $note, 'urls' => $urls, 'attachments' => $attachments];
+}
+
 function clean_entry(array $v, ?array $old, array $doc): array {
     $conditionId = valid_id($v['conditionId'] ?? null);
     $typeId = valid_id($v['typeId'] ?? null);
@@ -473,6 +523,17 @@ function clean_entry(array $v, ?array $old, array $doc): array {
     // Timeline points for a period. Absent means "the start date". An empty list means none.
     if (array_key_exists('spanMarks', $v)) $entry['spanMarks'] = clean_span_marks($v['spanMarks']);
     elseif (is_array($old) && is_array($old['spanMarks'] ?? null)) $entry['spanMarks'] = clean_span_marks($old['spanMarks']);
+    // Spawned reminders. Absent until the first save that sends them; an edit that omits them keeps them.
+    if (array_key_exists('spawns', $v)) $entry['spawns'] = clean_spawns($v['spawns']);
+    elseif (is_array($old) && is_array($old['spawns'] ?? null)) $entry['spawns'] = clean_spawns($old['spawns']);
+    // Resolution. Null clears it. An edit that omits it keeps the stored one.
+    if (array_key_exists('resolution', $v)) {
+        $res = clean_resolution($v['resolution'], $doc);
+        if ($res) $entry['resolution'] = $res;
+    } elseif (is_array($old) && is_array($old['resolution'] ?? null)) {
+        $res = clean_resolution($old['resolution'], $doc);
+        if ($res) $entry['resolution'] = $res;
+    }
     return $entry;
 }
 

@@ -395,3 +395,52 @@ console.log('PASS: document helpers (types, labels, filters, grouping).');
   eq(S.calendarShorthand({ gcalShorthand: 'x'.repeat(50) }).length, 40, 'shorthand is capped at 40 characters');
   console.log('PASS: Google Calendar shorthand.');
 }
+
+// Timeline adjustment and spawned reminders. A type turns on either, both, or neither.
+{
+  const doc = structuredClone(blank);
+  doc.conditions.push({ id: 'c1', name: 'Heel', status: 'active', color: '#336699' });
+  const letter = S.typeById(doc, 'letter');
+  const entry = { id: 'ref', conditionId: 'c1', typeId: 'letter', title: 'Referral', values: { issued: '2026-11-04', valid_from: '2026-11-04', valid_until: '2027-02-04' }, tagIds: [], spanMarks: ['75', 'end'], spawns: [
+    { id: 'sp-1', point: '75', note: 'Call the plan about this authorization' },
+    { id: 'sp-2', point: '75', note: 'Ask the clinic if the visits are booked' },
+  ] };
+  doc.entries.push(entry);
+  const at75 = S.addDays('2026-11-04', Math.round(S.daysBetween('2026-11-04', '2027-02-04') * 0.75));
+  eq(S.spanMarkDate(S.spanFor(letter, entry), '75'), at75, '75% is three quarters of the way from the start to the last date');
+  eq(S.spanMarkLabel('75'), '75% before end date', 'the 75% point is labeled 75% before end date');
+  eq(S.entryEvents(doc, entry).filter(e => e.span || e.spawn).map(e => e.key), ['ref:span'], 'with neither switch, the period stays at its start');
+  ok(!S.eventNeedsAttention(doc, S.entryEvents(doc, entry).find(e => e.span)), 'the start date is not marked needs attention');
+  letter.timelineAdjust = true;
+  eq(S.entryEvents(doc, entry).filter(e => e.span).map(e => [e.spanMark, e.date, e.label]), [['end', '2027-02-04', 'Last date'], ['75', at75, '75% before end date']], 'adjustment shows the last date and 75%');
+  ok(S.entryEvents(doc, entry).filter(e => e.span).every(e => S.eventNeedsAttention(doc, e)), 'a point other than the start needs attention');
+  ok(!S.entryEvents(doc, entry).some(e => e.spawn), 'stored reminders stay hidden until spawn timeline is on');
+  letter.timelineAdjust = false; letter.timelineSpawn = true;
+  const spawned = S.entryEvents(doc, entry);
+  eq(spawned.filter(e => e.span).map(e => e.key), ['ref:span'], 'spawn alone leaves the period at its start');
+  eq(spawned.filter(e => e.spawn).map(e => [e.date, e.label, e.spawnNote]), [[at75, '75% before end date', 'Call the plan about this authorization'], [at75, '75% before end date', 'Ask the clinic if the visits are booked']], 'two reminders can share 75%');
+  ok(spawned.filter(e => e.spawn).every(e => S.eventNeedsAttention(doc, e)) && spawned.some(e => e.span && !S.eventNeedsAttention(doc, e)), 'reminders need attention; the start date does not');
+  ok(S.upcoming(doc, { from: '2026-11-04' }).some(e => e.spawn && e.spawnNote.startsWith('Call the plan')), 'Upcoming lists the reminder');
+  ok(S.matchesSearch(doc, entry, 'call the plan'), 'the reminder note is searchable');
+  letter.timelineAdjust = true;
+  ok(S.entryEvents(doc, entry).some(e => e.span && e.spanMark === 'end') && S.entryEvents(doc, entry).filter(e => e.spawn).length === 2, 'a type can have both');
+  entry.values = { issued: '2026-11-04', valid_from: '2026-11-04' };
+  ok(S.entryEvents(doc, entry).every(e => !e.spawn), 'a percent reminder waits until the last date exists');
+  eq(S.normalizeSpawns([{ id: 'sp-1', point: '75', note: '  hi \n there ' }, { id: 'sp-1', point: 'end', note: 'dup' }, { id: 'bad id', point: 'end', note: '' }, { id: 'sp-3', point: 'nope', note: '' }]), [{ id: 'sp-1', point: '75', note: 'hi   there' }], 'reminders keep the first id, drop a bad point, and flatten the note');
+  console.log('PASS: timeline adjustment and spawned reminders.');
+}
+
+// Problem / Resolved. The type turns it on. A resolved date is what changes the flag.
+{
+  const doc = structuredClone(blank);
+  doc.conditions.push({ id: 'c1', name: 'Heel', status: 'active', color: '#336699' });
+  const letter = S.typeById(doc, 'letter');
+  const entry = { id: 'ref', conditionId: 'c1', typeId: 'letter', title: 'Referral', values: { issued: '2026-11-04' }, tagIds: [], resolution: { resolvedOn: '', note: 'Called the plan', urls: ['https://example.com/a', 'not a url'], attachments: [] } };
+  doc.entries.push(entry);
+  ok(S.typeHasProblem(letter) && !S.typeHasProblem(S.typeById(doc, 'visit')) && !S.problemResolved(entry), 'letters start with Problem / Resolved; a visit does not; no date means it is still a problem');
+  eq(S.resolutionOf(entry).urls, ['https://example.com/a'], 'only http(s) links are kept for display');
+  entry.resolution.resolvedOn = '2026-12-20';
+  ok(S.problemResolved(entry) && S.resolutionOf(entry).resolvedOn === '2026-12-20', 'a resolved date marks it resolved');
+  ok(S.matchesSearch(doc, entry, 'called the plan'), 'the resolution note is searchable');
+  console.log('PASS: problem / resolved.');
+}

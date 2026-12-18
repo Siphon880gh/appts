@@ -36,7 +36,7 @@ export function upcomingForCalendar(doc) {
       end: ev.end || '',
       time: eventTime(entry, ev),
       location: loc.slice(0, 1024),
-      description: [type?.singular, ev.label && ev.label !== type?.singular ? ev.label : '', 'From Appts'].filter(Boolean).join(' · '),
+      description: [type?.singular, ev.label && ev.label !== type?.singular ? ev.label : '', ev.spawnNote || '', 'From Appts'].filter(Boolean).join(' · '),
     };
   });
 }

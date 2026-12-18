@@ -23,7 +23,10 @@ export function documentList(doc) {
     if (!d.conditionIds.includes(conditionId)) d.conditionIds.push(conditionId);
   };
   for (const c of doc.conditions) for (const a of c.attachments || []) add(a, { kind: 'condition', id: c.id, title: c.name }, c.id);
-  for (const e of doc.entries) for (const a of e.attachments || []) add(a, { kind: 'entry', id: e.id, title: e.title, typeId: e.typeId }, e.conditionId);
+  for (const e of doc.entries) {
+    for (const a of e.attachments || []) add(a, { kind: 'entry', id: e.id, title: e.title, typeId: e.typeId }, e.conditionId);
+    for (const a of e.resolution?.attachments || []) add(a, { kind: 'entry', id: e.id, title: e.title, typeId: e.typeId }, e.conditionId);
+  }
   return [...byId.values()].sort((a, b) => String(b.file.addedAt || '').localeCompare(String(a.file.addedAt || '')) || a.file.name.localeCompare(b.file.name));
 }
 export function documentKinds(list) {

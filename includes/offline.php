@@ -48,6 +48,7 @@ function offline_plan(string $account, array $doc): array {
         $ids = [];
         $collect = function (array $record) use (&$ids) {
             foreach ($record['attachments'] ?? [] as $a) if (is_array($a) && isset($a['id'])) $ids[(string) $a['id']] = (string) ($a['kind'] ?? '');
+            foreach ($record['resolution']['attachments'] ?? [] as $a) if (is_array($a) && isset($a['id'])) $ids[(string) $a['id']] = (string) ($a['kind'] ?? '');
             foreach ($record['notes']['imageIds'] ?? [] as $id) if (is_string($id)) $ids[$id] = $ids[$id] ?? 'image';
         };
         $collect($c);

@@ -42,7 +42,8 @@ ISSUED, UNTIL = fmt(REF['issued']), fmt(REF['valid_until'])
 server_entry = lambda i: next(e for e in srv.api('data')[1]['doc']['entries'] if e['id'] == i)
 try:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        channel = os.environ.get('APPTS_BROWSER_CHANNEL')
+        browser = p.chromium.launch(**({'channel': channel} if channel else {}))
         errors = []
         def page_for(width=1440, height=1000, **ctx):
             pg = browser.new_context(viewport={'width': width, 'height': height}, **ctx).new_page()
@@ -85,8 +86,17 @@ try:
         go(pg, '#/upcoming'); pg.wait_for_timeout(200)
         ok('Valid until' in pg.locator('main').text_content(), 'Upcoming still lists the Valid until deadline')
         # A period can also show its last date, or a point such as 75% of the way, labeled by what the date is.
+        # Show timeline adjustment stays off until the entry type turns it on.
         s, end = datetime.date.fromisoformat(REF['issued']), datetime.date.fromisoformat(REF['valid_until'])
         pct75 = fmt((s + datetime.timedelta(days=round((end - s).days * 0.75))).isoformat())
+        go(pg, '#/types'); pg.wait_for_selector('[data-action=edit-type][data-id=letter]')
+        pg.locator('[data-action=edit-type][data-id=letter]').click(); pg.wait_for_selector('dialog[open] #t-adjust')
+        ok(pg.locator('#t-adjust').is_checked() is False and pg.locator('#t-spawn').is_checked() is False, 'Letters start with neither timeline adjustment nor spawned reminders')
+        pg.locator('#t-adjust').check()
+        pg.locator('dialog[open] form [type=submit]').click()
+        ok(wait_js(pg, "!document.querySelector('dialog[open]')"), 'timeline adjustment saved on the type')
+        saved_type = next(t for t in srv.api('data')[1]['doc']['types'] if t['id'] == 'letter')
+        ok(saved_type.get('timelineAdjust') is True and saved_type.get('timelineSpawn') is False, 'the type has adjustment only')
         go(pg, '#/timeline'); pg.wait_for_selector('.event[data-id="letter-pt-ref"]')
         pg.locator('.event[data-id="letter-pt-ref"] [data-span-toggle]').click(); pg.wait_for_timeout(250)
         pg.locator('.event[data-id="letter-pt-ref"] [data-span-mark="75"]').click(); pg.wait_for_timeout(500)
@@ -110,6 +120,60 @@ try:
         for mid in ('75', 'end'):
             pg.locator(f'.event[data-id="letter-pt-ref"] [data-span-mark="{mid}"]').first.click(); pg.wait_for_timeout(400)
         ok(pg.locator('.event[data-id="letter-pt-ref"]').count() == 1, 'clearing the extra points leaves the start date')
+        # Spawn timeline is the other switch. Both can be on. Two reminders may share 75%.
+        go(pg, '#/types'); pg.locator('[data-action=edit-type][data-id=letter]').click(); pg.wait_for_selector('dialog[open] #t-spawn')
+        ok(pg.locator('#t-adjust').is_checked() is True, 'adjustment stays on while spawn is added')
+        pg.locator('#t-spawn').check()
+        pg.locator('dialog[open] form [type=submit]').click()
+        ok(wait_js(pg, "!document.querySelector('dialog[open]')"), 'spawn timeline saved on the type')
+        go(pg, '#/timeline'); pg.wait_for_selector('.event[data-id="letter-pt-ref"]')
+        pg.locator('.event[data-id="letter-pt-ref"] strong').first.click(); pg.wait_for_selector('dialog[open] [data-action=edit-entry]')
+        pg.locator('dialog[open] [data-action=edit-entry]').click(); pg.wait_for_selector('#spawn-add')
+        ok(pg.locator('input[name=spanMarks]').count() == 7, 'the entry can adjust its timeline date and spawn reminders')
+        pg.locator('#spawn-add').click(); pg.locator('#spawn-add').click()
+        rows = pg.locator('.spawn-row')
+        ok(rows.count() == 2, 'two reminders')
+        rows.nth(0).locator('select').select_option('75'); rows.nth(0).locator('input').fill('Call the plan about this authorization')
+        rows.nth(1).locator('select').select_option('75'); rows.nth(1).locator('input').fill('Ask the clinic if the visits are booked')
+        pg.locator('#entry-form [type=submit]').click()
+        ok(wait_js(pg, "(document.querySelector('dialog[open]')?.innerText || '').includes('Call the plan about this authorization')"), 'the entry lists both reminders')
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+        go(pg, '#/timeline'); pg.wait_for_selector('.spawn-event')
+        rems = pg.locator('.spawn-event[data-id="letter-pt-ref"]')
+        texts = [rems.nth(i).inner_text() for i in range(rems.count())]
+        low = [t.lower() for t in texts]
+        ok(rems.count() == 2 and all('75% before end date' in t and 'needs attention' in t for t in low), 'two reminders at 75%, each labeled and marked Needs attention')
+        ok(any('Call the plan about this authorization' in t for t in texts) and any('Ask the clinic if the visits are booked' in t for t in texts), 'each reminder keeps its own note')
+        ok(pct75 in rems.first.inner_text() and pg.locator('.event[data-id="letter-pt-ref"]:not(.spawn-event)').count() == 1, 'the period itself still has its own row')
+        stored = server_entry('letter-pt-ref').get('spawns') or []
+        ok(len(stored) == 2 and stored[0]['point'] == '75' and stored[1]['point'] == '75' and stored[0]['id'] != stored[1]['id'], 'both reminders are stored, and the same point can be used twice')
+        # Problem / Resolved: the type turns it on. The flag stays Problem until a Resolved date is saved.
+        go(pg, '#/types'); pg.locator('[data-action=edit-type][data-id=letter]').click(); pg.wait_for_selector('dialog[open] #t-problem')
+        ok(pg.locator('#t-problem').is_checked() is True, 'letters start with Problem / Resolved on')
+        pg.locator('#t-problem').check()
+        pg.locator('dialog[open] form [type=submit]').click()
+        ok(wait_js(pg, "!document.querySelector('dialog[open]')"), 'Problem / Resolved saved on the type')
+        ok(next(t for t in srv.api('data')[1]['doc']['types'] if t['id'] == 'letter').get('problemResolve') is True, 'the type stores the switch')
+        go(pg, '#/timeline'); pg.wait_for_selector('.event[data-id="letter-pt-ref"] .prob')
+        flag = pg.locator('.event[data-id="letter-pt-ref"] .prob').first
+        ok('problem' in flag.inner_text().lower() and 'is-problem' in (flag.get_attribute('class') or ''), 'the entry shows a Problem flag')
+        flag.click(); pg.wait_for_timeout(250)
+        ok(not dialog_open(pg) and pg.locator('#problem-pop').is_visible(), 'clicking Problem opens the popover and not the entry')
+        pop = pg.locator('#problem-pop')
+        pop.locator('#problem-date').fill('2026-12-20')
+        pop.locator('#problem-note').fill('Plan approved the extra visits')
+        pop.locator('[data-problem-url]').click()
+        pop.locator('input[type=url]').fill('https://example.com/auth-letter')
+        pop.locator('[data-problem-save]').click()
+        ok(wait_js(pg, "document.querySelector('.event[data-id=\"letter-pt-ref\"] .prob')?.classList.contains('is-resolved')"), 'the flag becomes Resolved')
+        saved = server_entry('letter-pt-ref').get('resolution') or {}
+        ok(saved.get('resolvedOn') == '2026-12-20' and saved.get('note') == 'Plan approved the extra visits' and saved.get('urls') == ['https://example.com/auth-letter'], 'the resolved date, note, and link are stored')
+        pg.locator('.event[data-id="letter-pt-ref"] .prob').first.click(); pg.wait_for_selector('#problem-pop')
+        pg.locator('#problem-date').fill('')
+        pg.locator('[data-problem-save]').click()
+        ok(wait_js(pg, "document.querySelector('.event[data-id=\"letter-pt-ref\"] .prob')?.classList.contains('is-problem')"), 'clearing the date makes it a problem again')
+        again = server_entry('letter-pt-ref').get('resolution') or {}
+        ok(again.get('resolvedOn') == '' and again.get('note') == 'Plan approved the extra visits', 'the note stays with the open problem')
         # t81u: deadline-bearing entries (denial Respond by, appeal Deadline) are spans at their own start, in the month-grouped Timeline
         go(pg, '#/timeline'); pg.wait_for_selector('.span-date'); pg.mouse.move(2, 2); pg.wait_for_timeout(300)
         dr = pg.locator('.event[data-id="ins-denied"]')

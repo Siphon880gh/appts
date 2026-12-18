@@ -104,6 +104,28 @@ input[type=color]{padding:2px;height:38px;width:56px}
 .card-resolve span{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#2f5228}
 .card-resolve input{width:100%;margin:0;min-height:36px;padding:6px 8px}
 .resolved-when{font-size:14px;font-weight:800;color:#2f5228}
+.badge.problem{background:#fff4d6;color:#6b4100}
+.problem-toggle{font-size:12px;padding:5px 10px;letter-spacing:.6px;flex:none}
+.problem-toggle small{font-weight:700;letter-spacing:0;text-transform:none}
+#problem-pop{position:fixed;margin:0;inset:auto;z-index:80;width:min(360px,calc(100vw - 16px));max-height:min(70vh,520px);overflow:auto;padding:10px 12px 12px;background:#fff8ee;border:1px solid #e6c98a;border-radius:4px;box-shadow:0 10px 24px rgba(23,41,67,.16)}
+#problem-pop.is-resolved{background:#f7faf4;border-color:#8eae82}
+#problem-pop::before{content:"";position:absolute;top:-6px;left:18px;width:10px;height:10px;background:inherit;border:solid #e6c98a;border-width:1px 0 0 1px;transform:rotate(45deg)}
+#problem-pop.is-resolved::before{border-color:#8eae82}
+#problem-pop.above::before{top:auto;bottom:-6px;transform:rotate(225deg)}
+.problem-assoc{margin-top:4px}
+.problem-assoc h3{margin:0 0 8px;font-size:14px;font-weight:800}
+.problem-date,.problem-notes{display:grid;gap:4px;margin:0 0 8px;font-size:12px;font-weight:800}
+.problem-date span,.problem-notes span,.problem-urls .field-label,.problem-files .field-label{letter-spacing:.4px;text-transform:uppercase;font-size:11px;color:#6b4100}
+#problem-pop.is-resolved .problem-date span,#problem-pop.is-resolved .problem-notes span,#problem-pop.is-resolved .problem-urls .field-label,#problem-pop.is-resolved .problem-files .field-label{color:#2f5228}
+.problem-date input,.problem-notes textarea,.problem-urls input{width:100%;margin:0;font-weight:500}
+.problem-urls ul{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.problem-urls li{display:flex;gap:6px;align-items:center}
+.problem-urls li input{flex:1}
+.problem-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.problem-note{white-space:pre-wrap;margin:8px 0}
+.problem-link-list{margin:8px 0;padding-left:18px}
+#problem-pop .doc-zone{margin-top:8px}
+#problem-pop .zone-head{font-size:13px}
 .cond-panel-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .segmented button .count{margin-left:6px;font-size:11px;font-weight:700;opacity:.75}
 .cond-filter-empty{grid-column:1/-1;margin:0;align-self:center}
@@ -612,10 +634,20 @@ html.cs-open body{padding-bottom:44vh}
 .span-marks .check{display:inline-flex;margin:4px 14px 4px 0}
 .span-mark-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .span-mark-list time{font-weight:700;margin-right:6px}
+.type-timeline{border:1px solid var(--line);margin:8px 0 14px;padding:10px 12px}
+.type-timeline legend{font-weight:800;padding:0 4px}
+.type-timeline .check{margin:8px 0 2px}
+.type-timeline .fine{margin:0 0 8px}
+.spawn-rows{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px}
+.spawn-row{display:grid;grid-template-columns:minmax(140px,.9fr) minmax(0,1.5fr) auto;gap:8px;align-items:end}
+.spawn-row label{display:grid;gap:2px;font-size:12px;font-weight:700}
+.spawn-row input,.spawn-row select{font-weight:500}
+.spawn-note{font-weight:650}
+@media (max-width:640px){.spawn-row{grid-template-columns:1fr}}
 .span-sub small{font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:800;color:#24496e}
 .span-state{font-weight:700}.span-state.active{color:#14532d;background:#dcfce7;padding:0 6px;border-radius:3px}.span-state.ended{color:var(--muted)}
 .span-related{display:block;max-height:0;overflow:hidden;opacity:0;transition:max-height .25s ease,opacity .2s ease;font-size:12px;text-align:left;justify-self:stretch}
-.span-date.open .span-related{max-height:240px;opacity:1;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+.span-date.open .span-related{max-height:420px;opacity:1;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
 .span-related ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}.span-related time{font-weight:700;margin-right:4px}
 /* ---- Date status icon + label + (i) ---- */
 .st{display:inline-flex;align-items:center;gap:0;order:-1;--dep:#56606e;--dep-bg:#fff}

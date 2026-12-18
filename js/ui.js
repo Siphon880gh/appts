@@ -525,8 +525,15 @@ const tipLine = entry => { const h = tipHTML(entry); return h ? `<span class="ti
 /** Tile layout (t85u): title + attachment icons on one line; a calm control cluster (date status, document) at the
  *  head of a quiet "what it is" line; free-text details on their own muted line (clamped to 2 lines; the full text
  *  is in the entry and read with the tile); then tags; then tips. Nothing changes size on hover or focus. */
-const tileHead = (title, ic) => `<span class="tile-head"><strong>${title}</strong>${ic.html}</span>`;
+const tileHead = (title, ic, flag = '') => `<span class="tile-head"><strong>${title}</strong>${flag}${ic.html}</span>`;
 const stGroup = entry => entry ? `<span class="st-group">${depHTML(entry)}${docStateHTML(entry)}${peekHTML(entry)}</span>` : ''; // the tile's controls: date status, document, 👁 preview
+/** Problem badge with the same chevron as a condition status. The chevron opens Resolve underneath. */
+export function problemFlagHTML(entry, type) {
+  if (!entry || !S.typeHasProblem(type)) return '';
+  const on = S.problemResolved(entry), when = on ? S.formatDate(S.resolutionOf(entry).resolvedOn) : '';
+  const aria = on ? `Resolved ${when}. Change the resolution` : 'Problem. Open Resolve';
+  return `<span class="badge status-toggle prob problem-toggle ${on ? 'resolved is-resolved' : 'problem is-problem'}" role="button" tabindex="0" data-problem="${esc(entry.id)}" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(aria)}" title="${on ? 'Change how this was resolved' : 'Resolve'}">${on ? 'Resolved' : 'Problem'}${when ? `<small>${esc(when)}</small>` : ''}</span>`;
+}
 const detailLine = bits => bits.length ? `<span class="tile-details">${bits.map(b => `<span>${esc(b)}</span>`).join('')}</span>` : '';
 export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   const doc = store.doc, type = S.typeById(doc, ev.typeId), entry = S.entryById(doc, ev.entryId);
@@ -535,13 +542,23 @@ export function eventRow(ev, { showCondition = true, compact = false } = {}) {
   const right = span ? spanHTML(doc, entry, span, { mark: ev.spanMark || '' }) : relLabel(ev.date, { time: eventTime(entry, ev) });
   const dep = (entry?.dependency ? `; date status ${S.dependencyOf(entry).label}` : '') + (entry?.docState ? `; document ${S.docStateOf(entry).label}` : '');
   const tips = entry ? S.tipsFor(doc, entry).map(t => `; tip: ${t.text}`).join('') : '';
-  const ic = entryIcons(entry), head = ev.spanMark ? ev.label : (span ? 'Authorization period' : ev.label), label = `${head}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${dep}${tips}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
-  const fieldLabel = ev.spanMark && !ev.primary ? ev.label : (ev.primary ? type.singular : ev.label);
+  const ic = entryIcons(entry);
+  const head = ev.spawn ? `Reminder, ${ev.label}` : (ev.spanMark ? ev.label : (span ? 'Authorization period' : ev.label));
+  const noteBit = ev.spawnNote ? `; ${ev.spawnNote}` : '';
+  const probBit = S.typeHasProblem(type) ? (S.problemResolved(entry) ? `; resolved ${S.formatDate(S.resolutionOf(entry).resolvedOn)}` : '; problem') : '';
+  const label = `${head}: ${ev.title}, ${S.formatDate(ev.date)}${span?.end ? ` to ${S.formatDate(span.end)}` : ''}${noteBit}${dep}${tips}${probBit}${ic.label ? `; ${ic.label}` : ''}`, desc = ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : '';
+  const fieldLabel = ev.spawn ? `Reminder · ${ev.label}` : (ev.spanMark && !ev.primary ? ev.label : (ev.primary ? type.singular : ev.label));
   const attn = S.eventNeedsAttention(doc, ev);
   const attnHTML = attn ? `<span class="attn-chip">${WARN}Needs attention</span>` : '';
   const attnLabel = attn ? `${label}; needs attention` : label;
-  if (compact) return `<li><button type="button" class="event compact${attn ? ' needs-attention' : ''}" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}<span class="event-main">${tileHead(`${typeBadge(type, 'sm')} ${esc(ev.title)}`, ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${attnHTML}</span>${tipLine(entry)}</span>${right}</button></li>`;
-  return `<li><button type="button" class="event${attn ? ' needs-attention' : ''}" data-action="open-entry" data-id="${esc(ev.entryId)}" aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main">${tileHead(esc(ev.title), ic)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${showCondition ? `<span class="meta-cond">${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${attnHTML}</span>${detailLine(entrySummary(entry, type).slice(0, 2))}${tagLine(entry)}${tipLine(entry)}</span>${right}</button></li>`;
+  const spawnAttr = ev.spawn ? ` data-spawn="${esc(ev.spawnId)}"` : '';
+  const cls = `event${compact ? ' compact' : ''}${ev.spawn ? ' spawn-event' : ''}${attn ? ' needs-attention' : ''}`;
+  const noteMeta = compact && ev.spawnNote ? `<span class="spawn-note">${esc(ev.spawnNote)}</span>` : '';
+  const bits = entry ? entrySummary(entry, type) : [];
+  const details = ev.spawnNote ? [ev.spawnNote, ...bits].slice(0, 2) : bits.slice(0, 2);
+  const prob = problemFlagHTML(entry, type);
+  if (compact) return `<li><button type="button" class="${cls}" data-action="open-entry" data-id="${esc(ev.entryId)}"${spawnAttr} aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}<span class="event-main">${tileHead(`${typeBadge(type, 'sm')} ${esc(ev.title)}`, ic, prob)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${noteMeta}${attnHTML}</span>${tipLine(entry)}</span>${right}</button></li>`;
+  return `<li><button type="button" class="${cls}" data-action="open-entry" data-id="${esc(ev.entryId)}"${spawnAttr} aria-label="${esc(attnLabel)}"${desc}>${dateBlock(ev.date)}${typeBadge(type)}<span class="event-main">${tileHead(esc(ev.title), ic, prob)}<span class="meta">${stGroup(entry)}<span class="event-field">${esc(fieldLabel)}</span>${showCondition ? `<span class="meta-cond">${esc(conditionName(ev.conditionId))}</span>` : ''}${hhChip(entry)}${attnHTML}</span>${detailLine(details)}${tagLine(entry)}${tipLine(entry)}</span>${right}</button></li>`;
 }
 export function entryRow(entry) {
   const doc = store.doc, type = S.typeById(doc, entry.typeId), date = S.primaryDate(type, entry);
@@ -550,7 +567,7 @@ export function entryRow(entry) {
   const nextEv = S.entryEvents(doc, entry, { spans: false }).filter(e => e.date >= S.today()).sort((a, b) => a.date.localeCompare(b.date))[0];
   const span = S.spanFor(type, entry);
   const rel = span ? spanHTML(doc, entry, span) : nextEv ? `<span class="rel-wrap">${nextEv.primary ? '' : `<small>${esc(nextEv.label)}</small>`}${relLabel(nextEv.date, { time: eventTime(entry, nextEv) })}</span>` : date ? relLabel(date, { time: eventTime(entry, { primary: true }) }) : '';
-  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main">${tileHead(esc(entry.title), ic)}<span class="meta">${stGroup(entry)}${!span && date && nextEv && !nextEv.primary ? `<span class="meta-date">${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}</span>${detailLine(entrySummary(entry, type))}${tagLine(entry)}${tipLine(entry)}</span>${rel}</button></li>`;
+  return `<li><button type="button" class="entry-row" data-action="open-entry" data-id="${esc(entry.id)}"${ic.ids.length ? ` aria-describedby="${ic.ids.join(' ')}"` : ''}>${typeBadge(type)}<span class="entry-main">${tileHead(esc(entry.title), ic, problemFlagHTML(entry, type))}<span class="meta">${stGroup(entry)}${!span && date && nextEv && !nextEv.primary ? `<span class="meta-date">${esc(S.formatDate(date))}</span>` : ''}${hhChip(entry)}</span>${detailLine(entrySummary(entry, type))}${tagLine(entry)}${tipLine(entry)}</span>${rel}</button></li>`;
 }
 export function typeChip(type, count, pressed, action) {
   return `<button type="button" class="chip" data-action="${action}" data-id="${esc(type.id)}" aria-pressed="${pressed}">${typeBadge(type, 'sm')}${esc(type.name)}<span class="count">${count}</span></button>`;

@@ -74,7 +74,7 @@ export function updateField(type, fieldId, changes) {
 }
 export const archiveType = (type, archived = true) => ({ ...type, archived });
 export function newType(doc, name = 'New type') {
-  return { id: newId('type'), name, singular: name, icon: '', color: TYPE_COLORS[doc.types.length % TYPE_COLORS.length], titleLabel: 'Title', primaryDateField: '', fields: [], retiredFields: [], builtin: false, archived: false, sortOrder: Math.max(0, ...doc.types.map(t => t.sortOrder ?? 0)) + 1 };
+  return { id: newId('type'), name, singular: name, icon: '', color: TYPE_COLORS[doc.types.length % TYPE_COLORS.length], titleLabel: 'Title', primaryDateField: '', timelineAdjust: false, timelineSpawn: false, problemResolve: false, fields: [], retiredFields: [], builtin: false, archived: false, sortOrder: Math.max(0, ...doc.types.map(t => t.sortOrder ?? 0)) + 1 };
 }
 
 // ---- entries -------------------------------------------------------------
@@ -189,17 +189,60 @@ export function normalizeSpanMarks(ids) {
   const set = new Set(Array.isArray(ids) ? ids : []);
   return SPAN_MARKS.map(m => m.id).filter(id => set.has(id));
 }
-/** Chosen timeline points. An entry that has never chosen keeps the start date. */
-export function spanMarksOf(entry) {
+/**
+ * Chosen timeline points for "show timeline adjustment".
+ * The type has to turn that on; otherwise the period stays at its start even if points were saved.
+ * An entry that has never chosen keeps the start date. An empty list hides the period.
+ */
+export function spanMarksOf(entry, type) {
+  if (type && !type.timelineAdjust) return ['start'];
   if (!entry || !Array.isArray(entry.spanMarks)) return ['start'];
   return normalizeSpanMarks(entry.spanMarks);
 }
-/** A chosen point other than the plain start: the last date, or 25–75% of the way there. */
+/** Reminder events for "spawn timeline". Same points, and the same point can be used more than once. */
+export function normalizeSpawns(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [], seen = new Set();
+  for (const item of list) {
+    const id = String(item?.id || ''), point = String(item?.point || '');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || seen.has(id) || !spanMarkLabel(point)) continue;
+    seen.add(id);
+    out.push({ id, point, note: String(item?.note || '').replace(/[\u0000-\u001F\u007F]+/g, ' ').trim().slice(0, 200) });
+    if (out.length >= 40) break;
+  }
+  return out;
+}
+/** Built-in authorization types start with Problem / Resolved on. A saved true or false wins. */
+const PROBLEM_DEFAULT = new Set(['letter', 'appeal', 'insurance_event', 'hh_auth']);
+export function typeHasProblem(type) {
+  if (!type) return false;
+  if (typeof type.problemResolve === 'boolean') return type.problemResolve;
+  return type.builtin !== false && PROBLEM_DEFAULT.has(type.id);
+}
+/** Notes, links, and files kept with a Problem / Resolved flag. A resolved date is what turns Problem into Resolved. */
+export function resolutionOf(entry) {
+  const r = entry?.resolution;
+  const urls = Array.isArray(r?.urls) ? [...new Set(r.urls.map(u => String(u || '').trim()).filter(u => /^https?:\/\/\S+$/i.test(u)))] : [];
+  return {
+    resolvedOn: DATE_RE.test(r?.resolvedOn || '') ? r.resolvedOn : '',
+    note: String(r?.note || '').replace(/[\u0000-\u0009\u000B-\u001F\u007F]+/g, ' ').trim(),
+    urls,
+    attachments: Array.isArray(r?.attachments) ? r.attachments : [],
+  };
+}
+export const problemResolved = entry => !!resolutionOf(entry).resolvedOn;
+/** Stored reminders. Without "spawn timeline" on the type they stay on the entry and do not show. */
+export function spawnsOf(entry, type) {
+  if (type && !type.timelineSpawn) return [];
+  return normalizeSpawns(entry?.spawns);
+}
+/** A follow-up point (not the plain start) or a spawned reminder. */
 export function eventNeedsAttention(doc, ev) {
   if (!ev) return false;
+  if (ev.spawn) return true;
   if (ev.spanMark) return ev.spanMark !== 'start';
   const entry = entryById(doc, ev.entryId), type = typeById(doc, entry?.typeId), span = spanFor(type, entry);
-  return !!(span && ev.fieldId === span.endField && spanMarksOf(entry).includes('end'));
+  return !!(type?.timelineAdjust && span && ev.fieldId === span.endField && spanMarksOf(entry, type).includes('end'));
 }
 /** The calendar date for one point. 75% is three quarters of the way from the start to the last date. */
 export function spanMarkDate(span, id) {
@@ -228,13 +271,22 @@ export function spanRelated(doc, entry) {
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
-function spanMarkEvent(entry, type, span, id) {
+function spanMarkEvent(entry, type, span, id, key) {
   const date = spanMarkDate(span, id);
   if (!DATE_RE.test(date || '')) return null;
   return {
-    key: `${entry.id}:span:${id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date, end: span.end,
+    key, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date, end: span.end,
     fieldId: id === 'end' ? span.endField : span.startField, label: spanMarkLabel(id), primary: id === 'start', span: true, spanMark: id,
     title: entry.title, tagIds: entry.tagIds || [],
+  };
+}
+function spawnEvent(entry, type, span, spawn) {
+  const date = spanMarkDate(span, spawn.point);
+  if (!DATE_RE.test(date || '')) return null;
+  return {
+    key: `${entry.id}:spawn:${spawn.id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date, end: span.end || '',
+    fieldId: spawn.point === 'end' ? span.endField : span.startField, label: spanMarkLabel(spawn.point), primary: false, span: false,
+    spawn: true, spawnId: spawn.id, spawnNote: spawn.note || '', title: entry.title, tagIds: entry.tagIds || [],
   };
 }
 export function entryEvents(doc, entry, { spans = true } = {}) {
@@ -244,11 +296,14 @@ export function entryEvents(doc, entry, { spans = true } = {}) {
     key: `${entry.id}:${f.id}`, entryId: entry.id, typeId: type.id, conditionId: entry.conditionId, date: entry.values[f.id], fieldId: f.id,
     label: f.label, primary: f.id === type.primaryDateField, title: entry.title, tagIds: entry.tagIds || [],
   }));
+  const spawnEvs = span ? spawnsOf(entry, type).map(s => spawnEvent(entry, type, span, s)).filter(Boolean) : [];
   if (!span) return evs;
-  const marks = spanMarksOf(entry).map(id => spanMarkEvent(entry, type, span, id)).filter(Boolean);
-  if (!spans) return [...evs, ...marks.filter(m => m.spanMark !== 'start' && m.spanMark !== 'end')];
-  // The period's own start and end fold into the points the person chose. The default point is the start.
-  return [...marks, ...evs.filter(e => e.fieldId !== span.startField && e.fieldId !== span.endField)];
+  const marks = spanMarksOf(entry, type);
+  const soloStart = marks.length === 1 && marks[0] === 'start';
+  const markEvs = marks.map(id => spanMarkEvent(entry, type, span, id, soloStart ? `${entry.id}:span` : `${entry.id}:span:${id}`)).filter(Boolean);
+  if (!spans) return [...evs, ...markEvs.filter(m => m.spanMark !== 'start' && m.spanMark !== 'end'), ...spawnEvs];
+  // The period's own start and end fold into the points the person chose. Spawned reminders are extra events.
+  return [...markEvs, ...spawnEvs, ...evs.filter(e => e.fieldId !== span.startField && e.fieldId !== span.endField)];
 }
 export function allEvents(doc, { conditionId = '', spans = true } = {}) {
   const live = new Set(doc.conditions.filter(c => c.status !== 'archived').map(c => c.id));
@@ -295,6 +350,8 @@ export function entryText(doc, entry) {
   const parts = [entry.title, type?.name, type?.singular, doc.conditions.find(c => c.id === entry.conditionId)?.name, entry.notes?.text];
   for (const f of type ? allFields(type) : []) parts.push(displayValue(doc, f, entry.values?.[f.id]), entry.values?.[f.id]);
   for (const id of entry.tagIds || []) parts.push(doc.tags.find(t => t.id === id)?.label);
+  for (const s of entry.spawns || []) parts.push(spanMarkLabel(s.point), s.note);
+  const res = entry.resolution; if (res) parts.push(res.note, ...(res.urls || []));
   return fold(parts.filter(p => p !== undefined && p !== null && p !== '').join(' \u2022 '));
 }
 export function matchesSearch(doc, entry, query) {

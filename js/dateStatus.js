@@ -24,16 +24,17 @@ function spanMarkButtons(entry, span) {
 }
 /** The right-hand date of a tile for an authorization period. `mark` is the point this row is showing. */
 export function spanHTML(doc, entry, span, { key = entry.id, mark = '' } = {}) {
-  const open = openSpans.has(key), t = S.today();
+  const open = openSpans.has(key), t = S.today(), type = S.typeById(doc, entry.typeId);
   const shown = mark ? (S.spanMarkDate(span, mark) || span.start) : span.start;
   const active = span.start <= t && (!span.end || span.end >= t), ended = span.end && span.end < t;
   const related = S.spanRelated(doc, entry);
   const word = ['letter', 'hh_auth'].includes(entry.typeId) ? 'Active' : 'Open';
   const state = active ? `<span class="span-state active">${word}${span.end ? ` · ${daysLeft(span.end)}` : ''}</span>` : ended ? '<span class="span-state ended">Ended</span>' : '<span class="span-state future">Not started</span>';
-  const basis = mark ? S.spanMarkLabel(mark) : `Timeline: ${S.spanMarksOf(entry).map(S.spanMarkLabel).join(', ')}`;
+  const chosen = type?.timelineAdjust ? S.spanMarksOf(entry, type) : [];
+  const basis = mark ? S.spanMarkLabel(mark) : (chosen.length ? `Timeline: ${chosen.map(S.spanMarkLabel).join(', ')}` : (type?.timelineAdjust ? 'Hidden from the timeline' : ''));
   return `<span class="span-date${open ? ' open' : ''}" data-span="${esc(key)}"><span class="span-line"><span class="span-toggle" role="button" tabindex="0" data-span-toggle="${esc(key)}" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Show'} the full date range" title="${open ? 'Collapse to the start date' : 'Show the full date range'}">–</span><time class="span-start" datetime="${esc(shown)}">${esc(S.formatDate(shown))}</time><span class="span-full">${span.end ? `&nbsp;–&nbsp;<time datetime="${esc(span.end)}">${esc(S.formatDate(span.end))}</time>` : '&nbsp;– no end date'}</span></span>
     <span class="span-sub">${basis ? `<small class="span-basis">${esc(basis)}</small>` : ''}${span.fromIssued ? '<small>from Issued</small> ' : ''}${state}</span>
-    <span class="span-related">${spanMarkButtons(entry, span)}${related.length ? `<ul>${related.map(r => `<li><time datetime="${esc(r.date)}">${esc(S.formatDate(r.date))}</time> ${esc(r.label)}</li>`).join('')}</ul>` : '<small>No other dates in this period.</small>'}</span></span>`;
+    <span class="span-related">${type?.timelineAdjust ? spanMarkButtons(entry, span) : ''}${related.length ? `<ul>${related.map(r => `<li><time datetime="${esc(r.date)}">${esc(S.formatDate(r.date))}</time> ${esc(r.label)}</li>`).join('')}</ul>` : '<small>No other dates in this period.</small>'}</span></span>`;
 }
 
 let shown = { slot: '', id: '', at: 0 };

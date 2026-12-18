@@ -8,8 +8,9 @@ import { esc, openDialog, closeDialog, dialogHead, plural } from './ui.js';
 export function renderTypes() {
   const doc = store.doc, types = S.sortTypes(doc.types), active = types.filter(t => !t.archived), archived = types.filter(t => t.archived);
   const count = id => doc.entries.filter(e => e.typeId === id).length;
-  const row = t => `<li>${typeBadge(t, 'lg')}<div><h3>${esc(t.name)} ${t.builtin ? '<span class="badge">Built-in</span>' : '<span class="badge">Custom</span>'} ${t.archived ? '<span class="badge archived">Archived</span>' : ''}</h3><div class="meta">${plural(t.fields.length, 'field')} · ${plural(count(t.id), 'entry', 'entries')}${t.retiredFields?.length ? ` · ${plural(t.retiredFields.length, 'removed field')} kept` : ''}${hasIcon(t.icon) ? '' : ' · placeholder icon'}</div></div><div class="actions"><button type="button" data-action="edit-type" data-id="${esc(t.id)}">Edit</button></div></li>`;
-  return `<div class="page-heading"><div><p class="eyebrow">Customize your record</p><h1>Entry types</h1><p class="muted">Every form, timeline item, and filter is built from these definitions. The ten built-ins are just a starting point: rename them, change icons and colors, add or reorder fields, or create your own. Removing a field or archiving a type never deletes what you already recorded.</p></div><div class="actions"><button class="primary" type="button" data-action="new-type">+ New entry type</button></div></div>
+  const timelineBits = t => [t.timelineAdjust ? 'timeline adjustment' : '', t.timelineSpawn ? 'spawned reminders' : '', t.problemResolve ? 'problem / resolved' : ''].filter(Boolean).join(', ');
+  const row = t => `<li>${typeBadge(t, 'lg')}<div><h3>${esc(t.name)} ${t.builtin ? '<span class="badge">Built-in</span>' : '<span class="badge">Custom</span>'} ${t.archived ? '<span class="badge archived">Archived</span>' : ''}</h3><div class="meta">${plural(t.fields.length, 'field')} · ${plural(count(t.id), 'entry', 'entries')}${t.retiredFields?.length ? ` · ${plural(t.retiredFields.length, 'removed field')} kept` : ''}${timelineBits(t) ? ` · ${esc(timelineBits(t))}` : ''}${hasIcon(t.icon) ? '' : ' · placeholder icon'}</div></div><div class="actions"><button type="button" data-action="edit-type" data-id="${esc(t.id)}">Edit</button></div></li>`;
+  return `<div class="page-heading"><div><p class="eyebrow">Customize your record</p><h1>Entry types</h1><p class="muted">Every form, timeline item, and filter is built from these definitions. The ten built-ins are just a starting point: rename them, change icons and colors, add or reorder fields, or create your own. For a type with a start and a last date, turn on timeline adjustment, spawned reminders, or both. Removing a field or archiving a type never deletes what you already recorded.</p></div><div class="actions"><button class="primary" type="button" data-action="new-type">+ New entry type</button></div></div>
     <ul class="type-table" aria-label="Active entry types">${active.map(row).join('')}</ul>
     ${archived.length ? `<h2>Archived types</h2><p class="muted">Hidden from “Add” menus. Their entries stay on timelines and in search.</p><ul class="type-table" aria-label="Archived entry types">${archived.map(row).join('')}</ul>` : ''}`;
 }
@@ -36,6 +37,17 @@ export function openTypeEditor(typeId) {
     <div><label for="t-singular">One entry is called</label><input id="t-singular" name="singular" value="${esc(draft.singular)}" maxlength="40" placeholder="e.g. Lab result"></div>
     <div><label for="t-title">Title field label</label><input id="t-title" name="titleLabel" value="${esc(draft.titleLabel)}" maxlength="40" placeholder="Title"></div>
     <div><label for="t-primary">Timeline date</label><select id="t-primary" name="primaryDateField">${primaryHTML()}</select></div></div>
+    <fieldset class="type-timeline"><legend>Period on the timeline</legend>
+      <p class="fine">For a type with a start and a last date (Valid until, Respond by, Deadline, or a home health authorization). Turn on either or both.</p>
+      <label class="check"><input type="checkbox" id="t-adjust" name="timelineAdjust"${draft.timelineAdjust ? ' checked' : ''}> Show timeline adjustment</label>
+      <p class="fine">Each entry can show at the last date, the start date, or 25%, 33%, 50%, 66%, or 75% of the way from the start to the last date. The row is labeled with that basis, for example “75% before end date”.</p>
+      <label class="check"><input type="checkbox" id="t-spawn" name="timelineSpawn"${draft.timelineSpawn ? ' checked' : ''}> Spawn timeline</label>
+      <p class="fine">Each entry can add as many extra events as you need at those same points. They are reminders to follow up, for example on an authorization.</p>
+    </fieldset>
+    <fieldset class="type-timeline"><legend>Problem / Resolved</legend>
+      <label class="check"><input type="checkbox" id="t-problem" name="problemResolve"${S.typeHasProblem(draft) ? ' checked' : ''}> Problem / Resolved</label>
+      <p class="fine">Each entry shows a Problem badge with a chevron, like a condition’s status. The chevron opens Resolve: a date, plus notes, links, and files. Letters, appeals, insurance events, and home health authorizations start with this on.</p>
+    </fieldset>
     <span class="field-label" id="icon-label">Icon</span><div class="icon-grid" role="group" aria-labelledby="icon-label"><button type="button" data-icon="" aria-pressed="${!hasIcon(draft.icon)}" title="No icon (placeholder)">${iconSVG('')}</button>${ICON_KEYS.map(k => `<button type="button" data-icon="${k}" aria-pressed="${draft.icon === k}" title="${esc(ICONS[k][0])}" aria-label="${esc(ICONS[k][0])}">${iconSVG(k)}</button>`).join('')}</div>
     <span class="field-label">Color</span><div class="swatches">${S.TYPE_COLORS.map(c => `<button type="button" style="--swatch:${c}" data-swatch="${c}" aria-label="Color ${c}" aria-pressed="${c === draft.color}"></button>`).join('')}<input type="color" name="color" value="${esc(draft.color)}" aria-label="Custom color"></div>
     <div class="form-section"><h3>Fields</h3><ul class="field-rows">${fieldsHTML()}</ul><div id="retired-box">${retiredHTML()}</div>
@@ -87,7 +99,7 @@ export function openTypeEditor(typeId) {
       e.preventDefault();
       try {
         const name = form.elements.name.value.trim(); if (!name) throw Error('Give the type a name.');
-        const value = { ...draft, name, singular: form.elements.singular.value.trim() || name, titleLabel: form.elements.titleLabel.value.trim() || 'Title', primaryDateField: form.elements.primaryDateField.value };
+        const value = { ...draft, name, singular: form.elements.singular.value.trim() || name, titleLabel: form.elements.titleLabel.value.trim() || 'Title', primaryDateField: form.elements.primaryDateField.value, timelineAdjust: form.elements.timelineAdjust.checked, timelineSpawn: form.elements.timelineSpawn.checked, problemResolve: form.elements.problemResolve.checked };
         if (value.fields.some(f => !f.label.trim())) throw Error('Every field needs a label.');
         await save([put('type', value)], isNew ? `“${name}” created.` : 'Type saved.');
         closeDialog(el);
