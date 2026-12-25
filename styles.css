@@ -1106,3 +1106,19 @@ body.prototype-open .hai-float{z-index:2147482997!important}
 .qp-info-pop kbd{font:700 11px var(--body);padding:0 5px;border:1px solid #c3ccd6;border-bottom-width:2px;border-radius:3px;background:#fff}
 @media (pointer:coarse){.qp-info{width:28px;height:28px;min-height:28px}.qp-info{position:relative}.qp-info::after{content:'';position:absolute;inset:-8px}}
 @media print{.qp-info,.qp-info-pop{display:none!important}}
+
+/* t102u: the Add / edit with AI popover uses the same fonts and spacing as the Prototype stage popover.
+   Overrides the styles js/harness-ai.js injects, so that file and its script tag stay unchanged. */
+.hai-panel{width:min(360px,calc(100vw - 32px))!important;padding:12px 14px 14px!important;border:1px solid #8fa3b8!important;border-radius:8px!important;background:var(--paper)!important;color:var(--ink)!important;box-shadow:0 12px 34px rgba(10,20,40,.22)!important;font-family:var(--body)!important;font-size:13px!important;line-height:1.45!important}
+.hai-panel .hai-head{align-items:center!important;margin:0 0 6px!important}
+.hai-panel .hai-title{margin:0!important;font-family:var(--body)!important;font-size:15px!important;font-weight:800!important;line-height:1.6!important;letter-spacing:normal!important;color:var(--ink)!important}
+.hai-panel .hai-close{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:32px!important;min-height:32px!important;padding:4px 8px!important;border:1px solid #b8bfc7!important;border-radius:4px!important;background:transparent!important;color:var(--ink)!important;font:700 12px/normal var(--body)!important}
+.hai-panel button.hai-close:hover,.hai-panel button.hai-close:focus-visible,.hai-panel button.hai-close:active{background:#e8eaf0!important;border-color:var(--ink)!important;color:var(--ink)!important;filter:none!important}
+.hai-panel p,.hai-panel p.hai-role{margin:0 0 6px!important;color:var(--ink)!important;font-size:13px!important;line-height:1.6!important}
+.hai-panel ol,.hai-panel ul{margin:0 0 8px!important;padding-left:18px!important;font-size:13px!important;line-height:1.45!important}
+.hai-panel li{margin:2px 0!important;font-size:13px!important;line-height:1.45!important}
+.hai-panel .hai-acc__h,.hai-panel .hai-acc__btn{font-family:var(--body)!important;letter-spacing:normal!important}
+.hai-panel .hai-acc__btn{font-size:13px!important;line-height:1.45!important;color:var(--ink)!important}
+.hai-panel .hai-label,.hai-panel .hai-switch-row,.hai-panel .hai-tab{font-family:var(--body)!important}
+.hai-panel .hai-hint,.hai-panel .hai-status{line-height:1.45!important}
+@media (pointer:coarse){.hai-panel .hai-close{min-width:40px!important;min-height:40px!important}}
