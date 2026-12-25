@@ -1058,3 +1058,23 @@ button.gcal-send{max-width:100%}
 .sop-edit-secs{margin-top:8px}
 @media (max-width:760px){.sop-card{padding:14px 14px 6px}.sop-card h2{font-size:22px}}
 @media print{.sop-acts,.page-heading .actions{display:none}}
+
+/* Prototype interface (t97u): floating flask button at the bottom left, above the corner AI button.
+   Appts saves everything to server files, so the panel explains that no sync is needed. */
+.prototype-toggle{position:fixed;z-index:2147483002; /* above the AI corner hotzone (2147482999), which would otherwise swallow clicks */left:max(16px,env(safe-area-inset-left,0px));bottom:76px;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;justify-content:center;background:var(--paper);border:1px solid #8fa3b8;color:var(--navy);box-shadow:0 6px 20px rgba(23,41,67,.18)}
+.prototype-toggle:hover,.prototype-toggle[aria-expanded="true"]{background:var(--soft);border-color:var(--navy)}
+.prototype-toggle .proto-icon{width:20px;height:20px}
+.prototype-panel{position:fixed;z-index:2147483002;left:max(16px,env(safe-area-inset-left,0px));bottom:132px;width:min(360px,calc(100vw - 32px));overflow:auto;padding:12px 14px 14px;background:var(--paper);color:var(--ink);border:1px solid #8fa3b8;border-radius:8px;box-shadow:0 12px 34px rgba(10,20,40,.22);font-size:13px;line-height:1.45}
+.prototype-panel:focus{outline:none}
+.prototype-panel:focus-visible{outline:3px solid #1f6fb2;outline-offset:2px}
+.prototype-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.prototype-heading{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:15px}
+.prototype-heading .proto-icon{width:16px;height:16px}
+.prototype-close{min-height:32px;min-width:32px;padding:4px 8px;justify-content:center}
+.prototype-text{margin:0 0 6px}
+.prototype-list{margin:0 0 8px;padding-left:18px}
+.prototype-list li{margin:2px 0}
+.prototype-list code{font-size:12px;background:#eef2f6;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
+.prototype-status{margin:4px 0 0;padding-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+@media (pointer:coarse){.prototype-toggle{width:48px;height:48px;min-height:48px}.prototype-close{min-height:40px;min-width:40px}}
+@media print{.prototype-toggle,.prototype-panel{display:none!important}}

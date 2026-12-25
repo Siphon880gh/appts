@@ -1,4 +1,5 @@
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/prototype.js"></script>
 <script
   src="js/harness-ai.js"
   defer
