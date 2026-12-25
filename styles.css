@@ -1092,3 +1092,17 @@ button.gcal-send{max-width:100%}
 @media (pointer:coarse){.hai-float .hai-fab{width:48px!important;height:48px!important;min-height:48px!important}}
 /* t99u: while the Prototype panel is open, the AI button steps under it, so neither icon paints over an open panel. */
 body.prototype-open .hai-float{z-index:2147482997!important}
+
+/* t100u: (i) next to the P badge on the Quick preview switch, with a popover explaining Quick preview and the P shortcut. */
+.qp-group{display:inline-flex;align-items:center;gap:6px}
+.qp-info{display:inline-grid;place-items:center;width:22px;height:22px;min-height:22px;padding:0;border-radius:50%;border:1px solid #8fa3b8;background:var(--paper);font:italic 700 12px Georgia,serif;color:#1f5f99;cursor:pointer}
+.qp-info:hover,.qp-info[aria-expanded=true]{border-color:#1f5f99;background:var(--soft)}
+.qp-info-pop{position:fixed;z-index:2147483003; /* above the bottom-left Prototype and AI icons (t99u) */padding:10px 12px 12px;background:var(--paper);color:var(--ink);border:1px solid #8fa3b8;border-radius:6px;box-shadow:0 10px 30px rgba(23,41,67,.22);font-size:13px;line-height:1.45}
+.qp-info-pop:focus{outline:none}
+.qp-info-pop p{margin:0 0 6px}.qp-info-pop p:last-child{margin-bottom:0}
+.qp-info-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.qp-info-h{margin:0!important;font-weight:800;font-size:14px}
+.qp-info-close{min-height:28px;min-width:28px;padding:2px 7px;justify-content:center}
+.qp-info-pop kbd{font:700 11px var(--body);padding:0 5px;border:1px solid #c3ccd6;border-bottom-width:2px;border-radius:3px;background:#fff}
+@media (pointer:coarse){.qp-info{width:28px;height:28px;min-height:28px}.qp-info{position:relative}.qp-info::after{content:'';position:absolute;inset:-8px}}
+@media print{.qp-info,.qp-info-pop{display:none!important}}

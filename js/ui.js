@@ -286,7 +286,47 @@ export function setQuickPreview(on, { announce = false } = {}) {
 }
 const EYE = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
 /** The mode switch (t90u): says what it is, shows On/Off in words, and its P shortcut. */
-export const quickPreviewToggle = () => { const on = quickPreviewOn(); return `<button type="button" class="qp-toggle" data-action="toggle-quick-preview" aria-pressed="${on}" aria-keyshortcuts="P" title="Quick preview: hover (or tap) an entry to see its notes and key highlight. Shortcut: P"><span class="qp-switch" aria-hidden="true"></span><span class="qp-name">Quick preview</span><span class="qp-state">${on ? 'On' : 'Off'}</span><kbd class="qp-kbd" aria-hidden="true">P</kbd></button>`; };
+export const quickPreviewToggle = () => { const on = quickPreviewOn(); return `<span class="qp-group"><button type="button" class="qp-toggle" data-action="toggle-quick-preview" aria-pressed="${on}" aria-keyshortcuts="P" title="Quick preview: hover (or tap) an entry to see its notes and key highlight. Shortcut: P"><span class="qp-switch" aria-hidden="true"></span><span class="qp-name">Quick preview</span><span class="qp-state">${on ? 'On' : 'Off'}</span><kbd class="qp-kbd" aria-hidden="true">P</kbd></button><button type="button" class="qp-info" data-qp-info aria-label="About Quick preview" title="About Quick preview" aria-haspopup="dialog" aria-expanded="false" aria-controls="qp-info-pop">i</button></span>`; }
+// (i) next to the P badge (t100u): a popover explaining Quick preview and its P shortcut. Its own button, outside the
+// switch, so opening it never turns Quick preview on or off.
+let qpInfoPop = null, qpInfoFor = null;
+function placeQpInfo() {
+  const r = qpInfoFor.getBoundingClientRect(), p = qpInfoPop, m = 8;
+  const w = Math.min(340, innerWidth - 2 * m);
+  p.style.width = `${w}px`;
+  p.style.left = `${Math.max(m, Math.min(innerWidth - w - m, r.right - w))}px`;
+  const h = p.offsetHeight, below = r.bottom + 8;
+  p.style.top = `${below + h <= innerHeight - m ? below : Math.max(m, r.top - h - 8)}px`;
+}
+function closeQpInfo(refocus = false) {
+  if (!qpInfoPop || qpInfoPop.hidden) return;
+  qpInfoPop.hidden = true;
+  if (qpInfoFor) { qpInfoFor.setAttribute('aria-expanded', 'false'); if (refocus) qpInfoFor.focus({ preventScroll: true }); }
+  qpInfoFor = null;
+}
+function openQpInfo(btn) {
+  if (!qpInfoPop) {
+    qpInfoPop = document.createElement('div'); qpInfoPop.id = 'qp-info-pop'; qpInfoPop.className = 'qp-info-pop';
+    qpInfoPop.setAttribute('role', 'dialog'); qpInfoPop.setAttribute('aria-labelledby', 'qp-info-title'); qpInfoPop.tabIndex = -1; qpInfoPop.hidden = true;
+    qpInfoPop.innerHTML = `<div class="qp-info-head"><p class="qp-info-h" id="qp-info-title">Quick preview</p><button type="button" class="qp-info-close" data-qp-info-close aria-label="Close Quick preview explanation">✕</button></div>
+<p>When Quick preview is on, hovering over an entry shows its key highlight and notes beside it, without opening the entry. On a touch screen such as an iPad, tap an entry to see its notes in a sheet at the bottom.</p>
+<p>The eye icon <span aria-hidden="true">👁</span> on an entry opens its preview and keeps it open.</p>
+<p>Press <kbd>P</kbd> anywhere to turn Quick preview on or off, except while typing, inside a dialog, or with a modifier key.</p>`;
+    document.body.append(qpInfoPop);
+  }
+  document.querySelectorAll('[data-qp-info]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
+  qpInfoFor = btn; qpInfoPop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  placeQpInfo();
+}
+document.addEventListener('click', e => {
+  if (e.target.closest?.('[data-qp-info-close]')) { closeQpInfo(true); return; }
+  const b = e.target.closest?.('[data-qp-info]');
+  if (b) { e.preventDefault(); e.stopPropagation(); if (qpInfoFor === b && !qpInfoPop.hidden) closeQpInfo(true); else openQpInfo(b); return; }
+  if (qpInfoPop && !qpInfoPop.hidden && !qpInfoPop.contains(e.target)) closeQpInfo();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && qpInfoPop && !qpInfoPop.hidden) { e.preventDefault(); e.stopPropagation(); closeQpInfo(true); } }, true);
+addEventListener('scroll', () => { if (qpInfoPop && !qpInfoPop.hidden && qpInfoFor) { if (qpInfoFor.getBoundingClientRect().bottom < 0) closeQpInfo(); else placeQpInfo(); } }, { passive: true });
+addEventListener('resize', () => { if (qpInfoPop && !qpInfoPop.hidden && qpInfoFor) placeQpInfo(); });
 // P toggles Quick preview anywhere (not while typing, in a dialog, or with a modifier key).
 document.addEventListener('keydown', e => {
   if (e.key !== 'p' && e.key !== 'P') return;
@@ -308,6 +348,7 @@ export function syncQuickPreviewFloat() {
     qpFloat.innerHTML = quickPreviewToggle(); document.body.append(qpFloat);
   }
   if (qpFloat.hidden === gone) { qpFloat.querySelector('button').setAttribute('aria-pressed', String(quickPreviewOn())); qpFloat.hidden = !gone; }
+  if (qpInfoFor && (!qpInfoFor.isConnected || qpInfoFor.closest('[hidden]'))) closeQpInfo();
   document.documentElement.style.setProperty('--qp-bar', qpFloat && !qpFloat.hidden ? `${qpFloat.getBoundingClientRect().height}px` : '0px');
 }
 const qpSchedule = () => { if (!qpRaf) qpRaf = requestAnimationFrame(syncQuickPreviewFloat); };
