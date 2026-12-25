@@ -1,7 +1,7 @@
 // Offline-mode helpers with no browser dependencies (tested in Node): applying queued ops to the
 // local copy, and the three-way merge used when queued changes are synced. Rule: never lose data.
 // When both sides changed the same field, the server value stays and our value is kept in the notes.
-export const COLLECTIONS = { condition: 'conditions', type: 'types', entry: 'entries', tag: 'tags', docLabel: 'docLabels', filter: 'filters', highlight: 'highlights', queued: 'queued', queueSection: 'queueSections' };
+export const COLLECTIONS = { condition: 'conditions', type: 'types', entry: 'entries', tag: 'tags', docLabel: 'docLabels', filter: 'filters', highlight: 'highlights', queued: 'queued', queueSection: 'queueSections', sop: 'sops' };
 const SKIP = new Set(['updatedAt', 'createdAt']);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 function canon(v) {
@@ -104,7 +104,7 @@ export function mergeRecord(kind, base, ours, theirs, path = '') {
  * {ops: [{op, key}], report: [{key, kind, id, note}]} with ops in an order the server accepts.
  */
 export function planSync(pending, server) {
-  const puts = { tag: [], docLabel: [], type: [], condition: [], entry: [], filter: [], highlight: [], queueSection: [], queued: [] }, deletes = { highlight: [], entry: [], condition: [], tag: [], filter: [], queued: [], queueSection: [] }, report = [];
+  const puts = { tag: [], docLabel: [], type: [], condition: [], entry: [], filter: [], highlight: [], queueSection: [], queued: [], sop: [] }, deletes = { highlight: [], entry: [], condition: [], tag: [], filter: [], queued: [], queueSection: [], sop: [] }, report = [];
   for (const p of pending) {
     const theirs = find(server[COLLECTIONS[p.kind]], p.id), key = p.key;
     if (p.ours === null) {
@@ -123,7 +123,7 @@ export function planSync(pending, server) {
     puts[p.kind].push({ op: { op: 'put', kind: p.kind, value: { ...value, notes: value.notes ? { html: value.notes.html || '' } : value.notes } }, key });
     if (value.notes === undefined) delete puts[p.kind][puts[p.kind].length - 1].op.value.notes;
   }
-  const ops = [...puts.tag, ...puts.docLabel, ...puts.type, ...puts.condition, ...puts.entry, ...puts.filter, ...puts.highlight, ...puts.queueSection, ...puts.queued, ...deletes.highlight, ...deletes.queued, ...deletes.entry, ...deletes.condition, ...deletes.tag, ...deletes.filter, ...deletes.queueSection];
+  const ops = [...puts.tag, ...puts.docLabel, ...puts.type, ...puts.condition, ...puts.entry, ...puts.filter, ...puts.highlight, ...puts.queueSection, ...puts.queued, ...puts.sop, ...deletes.highlight, ...deletes.queued, ...deletes.sop, ...deletes.entry, ...deletes.condition, ...deletes.tag, ...deletes.filter, ...deletes.queueSection];
   return { ops, report };
 }
 

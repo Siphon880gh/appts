@@ -131,6 +131,22 @@ function demo_doc(?string $today = null): array {
         $q('q-demo-gauze', 'Restock wound dressings (sample)', 'qs-demo-supplies', 'cond-skin', 'repeat', 10, $d(-20), [$at(-9)]),
         $q('q-demo-portal', 'Read new portal messages (sample)', '', '', 'none', 0, '', [$at(-3)]),
     ];
+    // SOPs (synthetic): a new-clinic checklist, a travel buffer, and one sample clinic.
+    $sop = function (string $id, string $title, array $sections, int $order) {
+        return ['id' => $id, 'title' => $title, 'sections' => $sections, 'sortOrder' => $order, 'createdAt' => gmdate('c'), 'updatedAt' => gmdate('c')];
+    };
+    $doc['sops'] = [
+        $sop('sop-demo-new-clinic', 'New clinic (sample)', [
+            ['id' => 'ss-demo-new-clinic', 'title' => '', 'body' => "Save the appointment in Appts, and save the authorization there too.\nBring the authorization letter.\nBring insurance, ID, and medications."],
+        ], 0),
+        $sop('sop-demo-travel', 'Travel (sample)', [
+            ['id' => 'ss-demo-travel', 'title' => '', 'body' => "Figure out driving times.\nLeave 15 minutes extra in case of a car accident on the freeway.\nLeave 15 minutes extra in case you take the wrong freeway or exit."],
+        ], 1),
+        $sop('sop-demo-clinic', 'Sample dermatology clinic (sample)', [
+            ['id' => 'ss-demo-clinic-details', 'title' => 'Details', 'body' => "Sample dermatologist.\n555 010 2200 — line to book any sample location."],
+            ['id' => 'ss-demo-clinic-travel', 'title' => 'Travel', 'body' => "For an 11:00 AM appointment, arrive at the pickup address at 9:30–9:45 AM.\nThen set GPS to the clinic."],
+        ], 2),
+    ];
     return $doc;
 }
 

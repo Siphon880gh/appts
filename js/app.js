@@ -1,5 +1,5 @@
 // Appts: condition-organized medical-visit tracker. Hash views (#/, #/c/<id>, #/timeline,
-// #/queued, #/documents, #/types) keep the current view across reloads; the server has no router.
+// #/queued, #/sops, #/documents, #/types) keep the current view across reloads; the server has no router.
 // The old #/upcoming page now lives on Conditions as This week + What's next; that hash lands there.
 import { api, AuthError } from './api.js';
 import * as S from './schema.js';
@@ -19,6 +19,7 @@ import { moreMenuHTML, fitHeader } from './moreMenu.js';
 import { queueing, withPending } from './outbox.js';
 import { googleCalendarHTML, bindGoogleCalendar } from './googleCalendar.js';
 import { renderQueued, queueAction, lateCount } from './queuePage.js';
+import { renderSops, sopAction } from './sopsPage.js';
 import { agendaHTML, agendaAction } from './agenda.js';
 
 const app = document.querySelector('#app');
@@ -44,9 +45,11 @@ function renderChrome() {
   const { view } = route(), current = v => (view === v || (v === '' && view === 'c')) ? ' aria-current="page"' : '';
   // Queued carries a red count of late tasks, so a late task shows from every page.
   const late = lateCount(), lateBadge = late ? `<span class="nav-late" aria-hidden="true">${late}</span>` : '';
-  // Queued stands out from the other links: a sky-blue outlined pill with a checklist icon.
-  const qIcon = '<svg class="nav-q-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5l1.6 1.6L8.5 5"/><path d="M4 13.5l1.6 1.6L8.5 12"/><path d="M12 7h8M12 14h8M4.5 19.5h.01M12 19.5h8"/></svg>';
-  nav.innerHTML = [['', 'Conditions'], ['timeline', 'Timeline'], ['queued', 'Queued', lateBadge, qIcon], ['documents', 'Documents'], ['types', 'Entry types']].map(([v, l, extra = '', icon = '']) => `<a href="#/${v}"${current(v)}${icon ? ' class="nav-queued"' : ''}${extra ? ` title="${late} late" aria-label="${l}, ${late} late"` : ''}>${icon}${l}${extra}</a>`).join('');
+  const link = ([v, l, extra = '']) => `<a href="#/${v}"${current(v)}${extra ? ` title="${late} late" aria-label="${l}, ${late} late"` : ''}>${l}${extra}</a>`;
+  // Conditions through SOPs are the care pages; Documents and Entry types sit after a thin rule.
+  nav.innerHTML = [['', 'Conditions'], ['timeline', 'Timeline'], ['queued', 'Queued', lateBadge], ['sops', 'SOPs']].map(link).join('')
+    + '<span class="nav-group-sep" aria-hidden="true"></span>'
+    + [['documents', 'Documents'], ['types', 'Entry types']].map(link).join('');
   // Offline mode at the far left of the navbar with a thin rule (t21u); account and demo options behind "…" (t19u).
   // When the row has no room, the Offline group moves into the "…" menu (fitHeader).
   slot.innerHTML = `${offline.chromeHTML()}<span class="nav-sep" aria-hidden="true"></span>`;
@@ -308,6 +311,7 @@ function render() {
   else if (view === 'documents') renderDocuments();
   else if (view === 'types') app.innerHTML = renderTypes();
   else if (view === 'queued') app.innerHTML = renderQueued();
+  else if (view === 'sops') app.innerHTML = renderSops();
   else renderOverview();
   syncQuickPreviewFloat();
 }
@@ -414,6 +418,8 @@ async function action(name, id, el) {
       store.doc = (await api('reset-demo', { body: {} })).doc; render(); return notice('Demo records restored.');
     case 'q-add': case 'q-edit': case 'q-sections': case 'q-collapse': case 'q-menu': case 'q-jump': case 'q-done': case 'q-undo': case 'q-archive': case 'q-restore': case 'q-delete':
       return queueAction(name, id, el);
+    case 'sop-add': case 'sop-edit': case 'sop-delete':
+      return sopAction(name, id);
     case 'logout': {
       if (!(await offline.beforeLogout())) return;
       const username = store.account.username;

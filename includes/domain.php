@@ -6,7 +6,7 @@ require_once __DIR__ . '/storage.php';
 /*
  * The per-account document:
  *   { version, revision, updatedAt, conditions[], types[], entries[], tags[], docLabels[], filters[],
- *     highlights[], queued[], queueSections[] }
+ *     highlights[], queued[], queueSections[], sops[] }
  * Entry types are data, not code: the seven built-ins are only seeds copied into each
  * account. Changing a type never deletes entry values: fields that disappear from a type
  * are moved to its retiredFields list, and values stay in every entry.
@@ -41,12 +41,12 @@ function seed_doc_labels(): array {
 }
 
 function new_doc(): array {
-    return ['version' => DOC_VERSION, 'revision' => 0, 'updatedAt' => gmdate('c'), 'conditions' => [], 'types' => seed_types(), 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => []];
+    return ['version' => DOC_VERSION, 'revision' => 0, 'updatedAt' => gmdate('c'), 'conditions' => [], 'types' => seed_types(), 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => [], 'sops' => []];
 }
 
 /** Fill in collections added after a document was first written. */
 function normalize_doc(array $doc): array {
-    $doc += ['conditions' => [], 'types' => [], 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => []];
+    $doc += ['conditions' => [], 'types' => [], 'entries' => [], 'tags' => [], 'docLabels' => seed_doc_labels(), 'filters' => [], 'highlights' => [], 'queued' => [], 'queueSections' => [], 'sops' => []];
     return migrate_doc($doc);
 }
 
@@ -432,6 +432,35 @@ function clean_queue_section(array $v, ?array $old): array {
         'createdAt' => $old['createdAt'] ?? gmdate('c'), 'updatedAt' => gmdate('c')];
 }
 
+/** SOPs (the SOPs page): titled procedures, each with one or more subsections of plain text. */
+function clean_sop_section_id($id): string {
+    if (is_string($id) && preg_match(ID_PATTERN, $id)) return $id;
+    return 'ss-' . bin2hex(random_bytes(8));
+}
+function clean_sop(array $v, ?array $old): array {
+    $sections = [];
+    $seen = [];
+    foreach (array_slice(is_array($v['sections'] ?? null) ? $v['sections'] : [], 0, 20) as $s) {
+        if (!is_array($s)) continue;
+        $title = plain_field($s, 'title', 80);
+        $body = plain_field($s, 'body', 8000);
+        if ($title === '' && $body === '') continue;
+        $id = clean_sop_section_id($s['id'] ?? '');
+        if (isset($seen[$id])) $id = 'ss-' . bin2hex(random_bytes(8));
+        $seen[$id] = true;
+        $sections[] = ['id' => $id, 'title' => $title, 'body' => $body];
+    }
+    if (!$sections) fail('Add at least one subsection with a title or steps.');
+    return [
+        'id' => valid_id($v['id'] ?? null),
+        'title' => plain_field($v, 'title', 160, true, 'SOP title'),
+        'sections' => $sections,
+        'sortOrder' => is_int($v['sortOrder'] ?? null) ? $v['sortOrder'] : (int) ($old['sortOrder'] ?? 0),
+        'createdAt' => $old['createdAt'] ?? gmdate('c'),
+        'updatedAt' => gmdate('c'),
+    ];
+}
+
 function find_index(array $list, string $id): ?int {
     foreach ($list as $i => $item) if (($item['id'] ?? null) === $id) return $i;
     return null;
@@ -584,7 +613,7 @@ function clean_entry(array $v, ?array $old, array $doc): array {
 function apply_ops(array $doc, $ops): array {
     if (!is_array($ops) || !$ops || count($ops) > 200) fail('Send between 1 and 200 changes.');
     $doc = normalize_doc($doc);
-    $collections = ['condition' => 'conditions', 'type' => 'types', 'entry' => 'entries', 'tag' => 'tags', 'docLabel' => 'docLabels', 'filter' => 'filters', 'highlight' => 'highlights', 'queued' => 'queued', 'queueSection' => 'queueSections'];
+    $collections = ['condition' => 'conditions', 'type' => 'types', 'entry' => 'entries', 'tag' => 'tags', 'docLabel' => 'docLabels', 'filter' => 'filters', 'highlight' => 'highlights', 'queued' => 'queued', 'queueSection' => 'queueSections', 'sop' => 'sops'];
     foreach ($ops as $op) {
         if (!is_array($op)) fail('Invalid change.');
         $kind = $op['kind'] ?? '';
@@ -604,6 +633,7 @@ function apply_ops(array $doc, $ops): array {
                 case 'highlight': $clean = clean_highlight($value, $old, $doc); break;
                 case 'queued': $clean = clean_queued($value, $old, $doc); break;
                 case 'queueSection': $clean = clean_queue_section($value, $old); break;
+                case 'sop': $clean = clean_sop($value, $old); break;
                 default: $clean = clean_entry($value, $old, $doc);
             }
             if ($index === null) $doc[$col][] = $clean; else $doc[$col][$index] = $clean;

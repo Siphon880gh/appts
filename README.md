@@ -9,7 +9,7 @@ By Weng (Weng Fei Fung)
 
 **Appointments and insurance getting out of hand?** Some conditions mean many visits, scans, and insurance back-and-forth, for you or someone you care for. Appts keeps the appointments, insurance, and progress for each condition in one place.
 
-Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. The Conditions page shows this week and what's next, the timeline shows everything that's dated, **Queued** keeps the calls, refills, and forms you need to keep doing (and turns them red when they're late), and a Documents area collects every uploaded PDF and image.
+Appts is a personal medical-visit tracker organized by **condition**. For each condition you keep the doctors and specialists, visits (including lab work), authorization and referral letters, insurance appeals, medical supplies, care routines, treatments, clinical events, insurance events, other care disruptions, and home health nursing (authorizations, visits, and events), all linked together. The Conditions page shows this week and what's next, the timeline shows everything that's dated, **Queued** keeps the calls, refills, and forms you need to keep doing (and turns them red when they're late), **SOPs** keeps clinic, travel, and visit procedures, and a Documents area collects every uploaded PDF and image.
 
 The design keeps the accountability app's training-log look (navy ink, warm paper, condensed headings) with a sky-blue accent. It aims for patient-portal clarity: what's next, who you're seeing, and whether referrals and appeals are on track. The design rules are in [.impeccable.md](.impeccable.md).
 
@@ -173,7 +173,7 @@ With no status, both icons stay visible on every tile as dark dashed outlines. A
 
 ## Queued
 
-**Queued** (in the navbar, right after Timeline, set apart as a sky-blue outlined link with a checklist icon) is a list of tasks that need to be done: calls to the plan, refills, forms to mail, portal messages to read. It works like Daily Homepage's Status Checkers.
+**Queued** (in the navbar, right after Timeline) is a list of tasks that need to be done: calls to the plan, refills, forms to mail, portal messages to read. It works like Daily Homepage's Status Checkers. A thin vertical rule sits after **SOPs**, before Documents.
 
 ![Queued with a late task, sections, and the late banner](docs/screenshots/queued.png)
 
@@ -196,6 +196,10 @@ With no status, both icons stay visible on every tile as dark dashed outlines. A
 **Archived.** Archived tasks leave their section and appear under **Archived** at the bottom (collapsed until you open it), keeping their section, cycle, and history. **Restore** puts a task back.
 
 A task can optionally name a **condition**; the row then links to it. Deleting a condition only unlinks its tasks. Tasks save and sync like every other record, Offline mode included: done marks made offline and on the server are both kept.
+
+## SOPs
+
+**SOPs** sits in the navbar right after Queued. Each SOP has a title and one or more subsections of steps (for example Details and Travel). **+ Add SOP** creates one; **Edit…** changes it; **Delete…** removes it. SOPs save and sync like every other record, Offline mode included.
 
 ## Timeline
 
@@ -296,7 +300,7 @@ All data is stored on the server, per account, under `storage/` (or `APPTS_STORA
 
 | Path | Contents |
 | --- | --- |
-| `storage/data/<account>.json.php` | Conditions, types, entries, tags, labels, sanitized notes, queued tasks and their sections |
+| `storage/data/<account>.json.php` | Conditions, types, entries, tags, labels, sanitized notes, queued tasks and their sections, SOPs |
 | `storage/backups/<account>/` | The last 20 versions, written before each save |
 | `storage/uploads/<account>/` | Uploaded images and PDFs (`<sha256>.<ext>.php`) |
 | `storage/locks/` | Per-account `flock` files |
@@ -338,6 +342,7 @@ sh tests/run-all.sh --screens       # also regenerate docs/screenshots
 | `tests/offline.test.py` | Playwright + `php -S`: Offline mode on with the server up, then the server stopped (every view, a PDF, an image, miss page), queued edits and a pasted image, restart, sync merged with a server edit, version update, full-disk stop, sign-out cleanup; demo plus a temp account, never `wf` |
 | `tests/merge.test.mjs` | Offline sync merge rules: local apply, overlay, three-way merge, delete/restore cases, op order, id remap |
 | `tests/queue.test.mjs` | Queued tasks: repeat / once / no cycle, Count from, late, due today, sorting, sections and Default fallback, archived; their offline apply, merge of done marks, and sync order |
+| `tests/sops.test.mjs` | SOPs: listing order, subsection text, offline apply and sync |
 | `tests/disruptions-mentions.test.mjs` | Disruptions rule (denials in, approvals out, custom types, free text), Edit Disruption toggles, filter sync merge; @ libraries, search, and trigger |
 | `tests/thumbs.test.php` | PDF thumbnails: generator detection, each available generator, upload-time and lazy generation, no-generator path, backfill tool. Runs on PHP 8 and 7.4. |
 | `tests/cache-refresh.test.py` | Playwright: versioned thumb URLs (`?v=`, ETag, 304), and Offline mode dropping every cache and the preview cache on turn-on, sync, and a new release, then re-saving previews |
@@ -355,7 +360,7 @@ The browser test needs Python Playwright with Chromium. `--screens` uses install
 - `includes/storage.php`, `includes/uploads.php`, `includes/sanitize.php`: guarded storage, upload validation, and the HTML allowlist.
 - `includes/domain.php`, `includes/seed-types.json`, `includes/demo-seed.php`: types, validation, operations, and synthetic demo data.
 - `includes/auth.php`, `includes/accounts.php`, `tools/set-password.php`: accounts.
-- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`, `js/dateStatus.js` (authorization periods and date status on tiles), `js/queue.js` (Queued cycle and late rules) and `js/queuePage.js` (the Queued page).
+- `js/app.js` (views), `js/forms.js` (forms and detail), `js/typesPage.js`, `js/schema.js` (pure domain), `js/documents.js`, `js/icons.js`, `js/richText.js`, `js/mentions.js` (@ links), `js/moreMenu.js` (header "…" menu), `js/store.js`, `js/api.js`, `js/images.js`, `js/ui.js`, `js/dateStatus.js` (authorization periods and date status on tiles), `js/queue.js` (Queued cycle and late rules), `js/queuePage.js` (the Queued page), `js/sops.js` (SOP listing) and `js/sopsPage.js` (the SOPs page).
 - `tools/intake.php`, `.agents/skills/log-health-update/SKILL.md`: the AI intake helper and skill. `tools/migrate-dry-run.php`: preview a document migration on a copy.
 - `sw.php` + `includes/sw.js`, `manifest.php`, `assets/`, `includes/version.php`, `includes/offline.php`, `js/offline.js`, `js/outbox.js`, `js/merge.js`: Offline mode (see `docs/OFFLINE_MODE.md`).
 - `docs/`: epics, milestones, prompts, implementation notes, and the gauntlet contract and state.

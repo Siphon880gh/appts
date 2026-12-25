@@ -9,7 +9,8 @@ header{min-height:74px;display:flex;align-items:center;flex-wrap:wrap;gap:10px 2
 .brand{color:var(--paper);text-decoration:none;font-weight:800;font-size:22px;letter-spacing:-.5px;display:flex;align-items:center;gap:12px}
 .brand-mark{font:900 25px var(--display);background:var(--accent);color:var(--navy);padding:0 8px;transform:skew(-8deg)}
 .local{font-size:11px;color:#c6d0df;text-transform:uppercase;letter-spacing:1px}
-#nav{display:flex;flex-wrap:wrap;gap:4px}
+#nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#nav .nav-group-sep{align-self:stretch;width:1px;min-height:28px;margin:4px 8px;background:var(--line);opacity:.45}
 #nav a{color:#dfe6f0;text-decoration:none;font-size:13px;font-weight:700;padding:8px 11px;border-radius:4px}
 #nav a:hover{background:#2d405b}
 #nav a[aria-current=page]{background:var(--paper);color:var(--navy)}
@@ -1040,9 +1041,20 @@ button.gcal-send{max-width:100%}
   .q-sec-list li small{display:none}
 }
 @media print{.q-acts,.q-add-here,.page-heading .actions{display:none}.q-row{grid-template-columns:minmax(0,1fr) 130px 170px}}
-/* Queued nav link: set apart from the plain links as a sky-blue outlined pill with a checklist icon. */
-#nav a.nav-queued{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent);color:var(--accent);background:rgba(140,200,242,.1);padding:7px 11px 7px 9px}
-#nav a.nav-queued:hover{background:rgba(140,200,242,.22);color:#cfe8fa}
-#nav a.nav-queued[aria-current=page]{background:var(--accent);border-color:var(--accent);color:var(--navy)}
-#nav a.nav-queued .nav-late{margin-left:0}
-.nav-q-icon{width:15px;height:15px;flex-shrink:0}
+
+/* ---- SOPs (#/sops): titled procedures with subsections. ---- */
+.sop-summary{margin:-18px 0 18px;color:var(--muted);font-size:14px}
+.sop-card{margin:0 0 22px;padding:18px 20px 8px;background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--accent)}
+.sop-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.sop-card h2{margin:0;font-size:26px}
+.sop-acts{display:flex;gap:6px;flex-wrap:wrap}
+.sop-sec{margin:0 0 14px}
+.sop-sec h3{margin:0 0 6px;font-size:16px;letter-spacing:.2px}
+.sop-sec p{margin:0 0 8px}
+.sop-form label{display:block;margin:0 0 12px}
+.sop-form input,.sop-form textarea{display:block;width:100%;margin-top:6px}
+.sop-edit-sec{border:1px solid var(--line);padding:12px 14px 8px;margin:14px 0;background:var(--bg)}
+.sop-edit-sec legend{font-weight:800;padding:0 6px}
+.sop-edit-secs{margin-top:8px}
+@media (max-width:760px){.sop-card{padding:14px 14px 6px}.sop-card h2{font-size:22px}}
+@media print{.sop-acts,.page-heading .actions{display:none}}

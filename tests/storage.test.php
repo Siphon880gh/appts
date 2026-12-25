@@ -415,5 +415,19 @@ $qd = apply_ops($qx, [['op' => 'delete', 'kind' => 'queueSection', 'id' => 'qs-1
 ok($qd['queueSections'] === [] && $qd['queued'][0]['sectionId'] === '', 'deleting a queue section moves its tasks to Default');
 ok(apply_ops($qx, [['op' => 'delete', 'kind' => 'queued', 'id' => 'q-1']])['queued'] === [], 'a queued task can be deleted');
 
+// SOPs (the SOPs page).
+ok(new_doc()['sops'] === [] && normalize_doc(['version' => 3])['sops'] === [], 'documents start with no SOPs');
+$sx = apply_ops($fx, [['op' => 'put', 'kind' => 'sop', 'value' => ['id' => 'sop-1', 'title' => " New clinic\u{0007} ", 'sections' => [
+    ['id' => 'ss-1', 'title' => ' Steps ', 'body' => "Save the appointment.\nSave the authorization."],
+    ['id' => 'ss-empty', 'title' => ' ', 'body' => ''],
+    ['title' => 'Bring', 'body' => 'Insurance, ID, meds'],
+]]]]);
+$s1 = $sx['sops'][0];
+ok($s1['title'] === 'New clinic' && count($s1['sections']) === 2 && $s1['sections'][0]['title'] === 'Steps' && strpos($s1['sections'][0]['body'], "\n") !== false, 'sop: title and subsection text cleaned; empty subsections dropped; newlines kept');
+ok(preg_match(ID_PATTERN, $s1['sections'][1]['id']) === 1, 'sop: a subsection without an id gets one');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'sop', 'value' => ['id' => 'sop-2', 'title' => ' ', 'sections' => [['title' => 'A', 'body' => 'B']]]]]); }, 'sop: a title is required');
+throws(function () use ($fx) { apply_ops($fx, [['op' => 'put', 'kind' => 'sop', 'value' => ['id' => 'sop-2', 'title' => 'X', 'sections' => []]]]); }, 'sop: at least one subsection is required');
+ok(apply_ops($sx, [['op' => 'delete', 'kind' => 'sop', 'id' => 'sop-1']])['sops'] === [], 'an SOP can be deleted');
+
 exec('rm -rf ' . escapeshellarg($dir));
 echo "PASS: $checks storage, sanitizer, and domain checks ($linkCount link fields exercised by demo seed).\n";

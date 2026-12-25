@@ -64,6 +64,8 @@ try:
         ok(demo.locator('#scope-all-h').inner_text() == 'For all conditions', 'sections under the calendar are for all conditions')
         ok(demo.locator('.next-up .event').count() > 0, 'overview answers "what is next" (G9)')
         ok(demo.locator('#nav a').all_inner_texts()[:2] == ['Conditions', 'Timeline'] and demo.locator('#nav a[href="#/upcoming"]').count() == 0, 'Upcoming folded into Conditions: no Upcoming tab')
+        ok(demo.locator('#nav a[href="#/sops"]').inner_text() == 'SOPs' and demo.locator('#nav a[href="#/queued"]').evaluate('el => el.nextElementSibling?.getAttribute("href")') == '#/sops', 'SOPs sits next to Queued in the navbar')
+        ok(demo.locator('#nav a.nav-queued').count() == 0 and demo.locator('#nav a[href="#/sops"]').evaluate('el => el.nextElementSibling?.classList.contains("nav-group-sep") && el.nextElementSibling.nextElementSibling?.getAttribute("href") === "#/documents"'), 'Queued looks like the other links, and a vertical rule sits after SOPs')
         ok(demo.locator('.next-up .agenda-week .agenda-group').count() == 1 and demo.locator('.next-up .agenda-week .today-marker').count() == 1, 'This week starts as one week, with a Today marker')
         demo.click('.next-up [data-action=agenda-back][data-id="3"]'); demo.wait_for_timeout(150)
         ok(demo.locator('.next-up .agenda-week .agenda-group').count() == 4 and demo.locator('.next-up [data-action=agenda-back][data-id="3"]').get_attribute('aria-pressed') == 'true', 'This week reaches back 3 weeks')

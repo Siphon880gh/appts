@@ -1,8 +1,8 @@
 <?php http_response_code(404); exit; ?>
 {
     "version": 4,
-    "revision": 5,
-    "updatedAt": "2026-12-17T08:38:24+00:00",
+    "revision": 6,
+    "updatedAt": "2026-12-25T09:11:17+00:00",
     "conditions": [
         {
             "id": "cond-knee",
@@ -2530,5 +2530,56 @@
             "updatedAt": "2026-11-18T17:00:00+00:00"
         }
     ],
-    "demoSeed": true
+    "demoSeed": true,
+    "queued": [],
+    "queueSections": [],
+    "sops": [
+        {
+            "id": "sop-demo-new-clinic",
+            "title": "New clinic (sample)",
+            "sections": [
+                {
+                    "id": "ss-demo-new-clinic",
+                    "title": "",
+                    "body": "Save the appointment in Appts, and save the authorization there too.\nBring the authorization letter.\nBring insurance, ID, and medications."
+                }
+            ],
+            "sortOrder": 0,
+            "createdAt": "2026-12-25T09:11:17+00:00",
+            "updatedAt": "2026-12-25T09:11:17+00:00"
+        },
+        {
+            "id": "sop-demo-travel",
+            "title": "Travel (sample)",
+            "sections": [
+                {
+                    "id": "ss-demo-travel",
+                    "title": "",
+                    "body": "Figure out driving times.\nLeave 15 minutes extra in case of a car accident on the freeway.\nLeave 15 minutes extra in case you take the wrong freeway or exit."
+                }
+            ],
+            "sortOrder": 1,
+            "createdAt": "2026-12-25T09:11:17+00:00",
+            "updatedAt": "2026-12-25T09:11:17+00:00"
+        },
+        {
+            "id": "sop-demo-clinic",
+            "title": "Sample dermatology clinic (sample)",
+            "sections": [
+                {
+                    "id": "ss-demo-clinic-details",
+                    "title": "Details",
+                    "body": "Sample dermatologist.\n555 010 2200 — line to book any sample location."
+                },
+                {
+                    "id": "ss-demo-clinic-travel",
+                    "title": "Travel",
+                    "body": "For an 11:00 AM appointment, arrive at the pickup address at 9:30–9:45 AM.\nThen set GPS to the clinic."
+                }
+            ],
+            "sortOrder": 2,
+            "createdAt": "2026-12-25T09:11:17+00:00",
+            "updatedAt": "2026-12-25T09:11:17+00:00"
+        }
+    ]
 }

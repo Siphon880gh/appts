@@ -3,9 +3,9 @@
 Appts was cloned from `app/motivation/accountability` (base commit `3c0897e`) and rebuilt as a server-backed, condition-organized medical-visit tracker. See [EPICS.md](EPICS.md), [MILESTONES.md](MILESTONES.md), and the [gauntlet contract](gauntlet/contract.md).
 
 ## Architecture
-- **Shell:** `index.php` sends security headers and a strict CSP, then renders `includes/head.php` and `layout.php`. `js/app.js` routes on the hash (`#/`, `#/c/<id>`, `#/timeline`, `#/queued`, `#/documents`, `#/types`; old `#/upcoming` links redirect to `#/`).
+- **Shell:** `index.php` sends security headers and a strict CSP, then renders `includes/head.php` and `layout.php`. `js/app.js` routes on the hash (`#/`, `#/c/<id>`, `#/timeline`, `#/queued`, `#/sops`, `#/documents`, `#/types`; old `#/upcoming` links redirect to `#/`).
 - **API:** `api.php?action=` session, login, logout, data, ops, upload, files, file, image, images, and reset-demo (demo only). POSTs need `X-Appts: 1`.
-- **Document model** (one JSON doc per account): `conditions`, `types` (with `fields`, `retiredFields`, `icon`, `color`, `archived`, `order`), `entries` (`typeId`, `conditionId`, `title`, `values`, `tagIds`, `notes {html}`, `attachments [{file,label,name}]`), `tags`, and `docLabels`.
+- **Document model** (one JSON doc per account): `conditions`, `types` (with `fields`, `retiredFields`, `icon`, `color`, `archived`, `order`), `entries` (`typeId`, `conditionId`, `title`, `values`, `tagIds`, `notes {html}`, `attachments [{file,label,name}]`), `tags`, `docLabels`, queued tasks, and SOPs.
 - **Writes:** the client sends `{ops:[{op:'put'|'delete', kind, value|id}]}`. `apply_ops()` cleans every op server-side: it validates field kinds, link targets, tags, labels, and attachments that belong to this account, and sanitizes HTML. The rules are:
   - Types are archived, never deleted.
   - Fields dropped from a type move to `retiredFields`, and entry values stay.
