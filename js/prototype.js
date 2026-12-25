@@ -94,6 +94,7 @@ async function offlineStatus() {
 
 function open() {
   panel.hidden = false;
+  document.body.classList.add('prototype-open'); // t99u: the AI button steps under the open panel
   btn.setAttribute('aria-expanded', 'true');
   place();
   panel.focus({ preventScroll: true });
@@ -102,6 +103,7 @@ function open() {
 function close(refocus = true) {
   if (!isOpen()) return;
   panel.hidden = true;
+  document.body.classList.remove('prototype-open');
   btn.setAttribute('aria-expanded', 'false');
   if (refocus) btn.focus({ preventScroll: true });
 }

@@ -1061,7 +1061,7 @@ button.gcal-send{max-width:100%}
 
 /* Prototype interface (t97u): floating flask button at the bottom left, above the corner AI button.
    Appts saves everything to server files, so the panel explains that no sync is needed. */
-.prototype-toggle{position:fixed;z-index:2147483002; /* above the AI corner hotzone (2147482999), which would otherwise swallow clicks */left:max(16px,env(safe-area-inset-left,0px));bottom:76px;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;justify-content:center;background:var(--paper);border:1px solid #8fa3b8;color:var(--navy);box-shadow:0 6px 20px rgba(23,41,67,.18)}
+.prototype-toggle{position:fixed;z-index:2147482998; /* below the AI float (2147483000) so the open AI panel covers this icon instead of the icon bleeding through; the AI hotzone no longer takes clicks (t98u) */left:max(16px,env(safe-area-inset-left,0px));bottom:76px;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;justify-content:center;background:var(--paper);border:1px solid #8fa3b8;color:var(--navy);box-shadow:0 6px 20px rgba(23,41,67,.18)}
 .prototype-toggle:hover,.prototype-toggle[aria-expanded="true"]{background:var(--soft);border-color:var(--navy)}
 .prototype-toggle .proto-icon{width:20px;height:20px}
 .prototype-panel{position:fixed;z-index:2147483002;left:max(16px,env(safe-area-inset-left,0px));bottom:132px;width:min(360px,calc(100vw - 32px));overflow:auto;padding:12px 14px 14px;background:var(--paper);color:var(--ink);border:1px solid #8fa3b8;border-radius:8px;box-shadow:0 12px 34px rgba(10,20,40,.22);font-size:13px;line-height:1.45}
@@ -1078,3 +1078,17 @@ button.gcal-send{max-width:100%}
 .prototype-status{margin:4px 0 0;padding-top:6px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
 @media (pointer:coarse){.prototype-toggle{width:48px;height:48px;min-height:48px}.prototype-close{min-height:40px;min-width:40px}}
 @media print{.prototype-toggle,.prototype-panel{display:none!important}}
+
+/* t98u: the corner "Add / edit with AI" button stays visible (no sliding away), shows only its icon,
+   and matches the Prototype icon above it. Overrides the styles js/harness-ai.js injects, so that file
+   and its script tag stay unchanged. */
+.hai-float.hai-autohide.hai-pos-bl.is-away,.hai-float.hai-autohide.is-away{transform:none!important;opacity:1!important}
+.hai-float.hai-autohide{transition:none!important}
+.hai-float.hai-autohide.is-away>*{pointer-events:auto!important}
+.hai-hotzone{pointer-events:none!important}
+.hai-float .hai-fab{position:relative;width:46px!important;height:46px!important;min-height:46px!important;padding:0!important;gap:0!important;justify-content:center!important;border-radius:50%!important;background:var(--paper)!important;border:1px solid #8fa3b8!important;color:var(--navy)!important;box-shadow:0 6px 20px rgba(23,41,67,.18)!important;font-size:20px!important;line-height:1!important}
+.hai-float .hai-fab:hover,.hai-float .hai-fab:active,.hai-float .hai-fab[aria-expanded="true"]{background:var(--soft)!important;border-color:var(--navy)!important;color:var(--navy)!important;filter:none!important}
+.hai-float .hai-btn-label,.hai-float .hai-btn-short{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;display:block!important}
+@media (pointer:coarse){.hai-float .hai-fab{width:48px!important;height:48px!important;min-height:48px!important}}
+/* t99u: while the Prototype panel is open, the AI button steps under it, so neither icon paints over an open panel. */
+body.prototype-open .hai-float{z-index:2147482997!important}
